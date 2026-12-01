@@ -42,6 +42,10 @@ def check_message(message: Message, message_index: int = 0) -> list[Finding]:
                 add("banned_comparison", i, loc,
                     f"Remove '{phrase}'. There is no head-to-head study.")
 
+    if all(s.text in FIXED_TEXTS for s in message.sentences):
+        add("no_content", -1, "whole message",
+            "The message has no written content. Escalate to a human.")
+
     total_words = sum(len(s.text.split()) for s in message.sentences)
     if total_words > RULES["max_words"]:
         add("too_long", -1, "whole message",

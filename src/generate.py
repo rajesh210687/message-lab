@@ -13,9 +13,12 @@ ROOT = Path(__file__).resolve().parent.parent
 def load(name):
     return json.loads((ROOT / "data" / name).read_text())
 
+def claims_for(brief: Brief) -> list[dict]:
+    return [c for c in load("claims.json")
+            if c["id"] in brief.key_claims or c["type"] in ("safety", "convenience")]
+
 def build_prompt(brief: Brief) -> str:
-    claims = [c for c in load("claims.json")
-              if c["id"] in brief.key_claims or c["type"] in ("safety", "convenience")]
+    claims = claims_for(brief)
     tpl = (ROOT / "prompts" / "writer.md").read_text()
     return (tpl.replace("{{brief_json}}", brief.model_dump_json(indent=2))
                .replace("{{claims_json}}", json.dumps(claims, indent=2))
