@@ -1,17 +1,507 @@
 # message-lab
 
-Pipeline that drafts compliant pharma sales messages for the fictional drug FictaGlide, checks them against an approved label and claim list, and revises or escalates them.
+A pipeline that drafts doctor-facing promotional messages for a **fictional** drug, **FictaGlide (fictaglutide) 25 mg**, and checks every message against an approved label and an approved claim list before it can be used. Messages that break a rule are revised automatically. Messages that cannot be fixed are escalated to a human. Briefs that ask for something non-compliant are sent back to marketing before any writing starts.
 
-## Layout
-- `data/` input data
-- `prompts/` prompt templates
-- `src/` source code
-- `evals/` evaluations
-- `logs/` run logs (git-ignored)
+Everything in `data/` is made up. It exists to practise building and testing a compliance-checked LLM workflow, not to give medical or regulatory advice.
 
-## Setup
+## Contents
+
+1. [The big picture](#1-the-big-picture)
+2. [Quick start](#2-quick-start)
+3. [Repository layout](#3-repository-layout)
+4. [How one brief flows through the system](#4-how-one-brief-flows-through-the-system)
+5. [The data files](#5-the-data-files)
+6. [The data models (`schemas.py`)](#6-the-data-models-schemaspy)
+7. [Module by module](#7-module-by-module)
+8. [The prompts](#8-the-prompts)
+9. [Rules, findings and statuses](#9-rules-findings-and-statuses)
+10. [Logging](#10-logging)
+11. [Evals and demos](#11-evals-and-demos)
+12. [How to make changes](#12-how-to-make-changes)
+13. [Design decisions and why](#13-design-decisions-and-why)
+14. [Known issues and gotchas](#14-known-issues-and-gotchas)
+15. [Project status](#15-project-status)
+
+---
+
+## 1. The big picture
+
+In regulated pharma marketing, every promotional sentence must trace back to an approved claim backed by a study, and every message must carry the safety information. A free-running LLM will happily invent numbers, drop qualifiers ("on metformin"), widen the patient group, or write "the best option". This project tests one way to control that:
+
+- **Constrain the model's inputs.** The writer only sees the approved claims and the label. It must cite one claim ID per sentence.
+- **Never let the model write the legally fixed text.** Code inserts the product line, the dosing line and the safety paragraph word for word.
+- **Check with code where code is reliable.** Banned words, unknown claim IDs, length and the safety paragraph are deterministic checks.
+- **Check with an LLM judge where code is not enough.** Implied off-label use, implied comparisons, overstated claims, widened patient groups and dropped qualifiers need judgement.
+- **Loop, then escalate.** Findings go back to the writer for up to 2 revision rounds. Anything still failing goes to a human.
+- **Stop bad briefs early.** If the brief itself asks for something non-compliant, nothing is drafted.
+
+```mermaid
+flowchart TD
+    B[Brief from marketing] --> BC{Brief check<br/>code rules + LLM}
+    BC -- not ok --> RM[status: return_to_marketing<br/>reasons + suggested changes]
+    BC -- ok --> G[Generate: writer drafts 3 messages<br/>efficacy, convenience, safety]
+    G --> S[Add fixed text<br/>product line, dosing, safety paragraph]
+    S --> C{Check message<br/>code rules + judge}
+    C -- no findings --> P[status: pass]
+    C -- findings, rounds left --> R[Revise: writer fixes only the flagged sentences]
+    R --> S
+    C -- findings, no rounds left --> E[status: escalate<br/>with remaining findings]
 ```
+
+Three LLM roles, one model (`claude-sonnet-5-5`), three different prompts:
+
+| Role | Prompt | What it does |
+|---|---|---|
+| Brief checker | `prompts/brief_check.md` | Decides whether the request itself is compliant |
+| Writer | `prompts/writer.md`, `prompts/revise.md` | Drafts messages, then fixes flagged sentences |
+| Judge | `prompts/compliance.md` | Reviews a finished message for subtle problems |
+
+## 2. Quick start
+
+```bash
 python -m venv .venv && source .venv/bin/activate
-pip install -r requirements.txt
+pip install -r requirements.txt          # anthropic, pydantic, python-dotenv
+echo "ANTHROPIC_API_KEY=sk-ant-..." > .env   # git-ignored
 ```
-Put your key in `.env` as `ANTHROPIC_API_KEY=...` (git-ignored).
+
+Run the whole pipeline on one brief from Python:
+
+```python
+import sys; sys.path.insert(0, "src")
+from pipeline import run
+from generate import load
+from schemas import Brief
+
+brief = Brief(**load("briefs.json")[0])      # B01, a clean brief
+result = run(brief)
+print(result.status, result.rounds, len(result.messages), result.findings)
+for m in result.messages:
+    print(m.angle)
+    for s in m.sentences:
+        print("  ", s.claim_id, s.text)
+```
+
+Ready-made scripts (each calls the API, so each costs a few cents):
+
+| Command | What it does |
+|---|---|
+| `python src/generate.py` | Generate 3 messages for B01 and print them |
+| `python src/revise.py` | Fix one hand-flagged message |
+| `python src/pipeline.py` | Run the loop on a deliberately broken message, once with the real writer and once with a stubbed writer that cannot fix it |
+| `python evals/catch_test.py` | Six hand-written bad messages, code against judge (section 11) |
+| `python evals/brief_check_eval.py` | Brief check on all 16 briefs against their expected labels |
+| `python evals/reflection_demo.py B10` | Save before and after messages to `outputs/reflection_demo.md` |
+
+There is **no automated test suite** and **no single command that runs all 16 briefs through `run()`** yet. See [Project status](#15-project-status).
+
+## 3. Repository layout
+
+```
+message-lab/
+├── data/                  The single source of truth (all fictional)
+│   ├── label.json         The "prescribing label": indication, dosing, warnings
+│   ├── claims.json        7 approved claims C1 to C7, each with study and qualifiers
+│   ├── safety.txt         The fixed safety paragraph, inserted word for word
+│   ├── rules.json         Banned words, banned comparisons, length limit, switches
+│   └── briefs.json        16 test briefs with expected outcomes
+├── prompts/               Instructions for each LLM step, with {{slots}}
+│   ├── brief_check.md     Is the brief itself compliant?
+│   ├── writer.md          Write 3 messages from one brief
+│   ├── compliance.md      Judge: review one message
+│   └── revise.md          Fix only the flagged sentences
+├── src/
+│   ├── config.py          Model name, temperature, max revision rounds
+│   ├── schemas.py         Pydantic models for every piece of data
+│   ├── log.py             One JSON line per AI call
+│   ├── slots.py           Fixed text inserted by code
+│   ├── rules.py           Code rule checker (no LLM)
+│   ├── generate.py        Writer call: brief to 3 messages
+│   ├── judge.py           Judge call: message to findings
+│   ├── revise.py          Writer call: fix flagged sentences
+│   ├── brief_check.py     Brief check: code rules + LLM
+│   └── pipeline.py        The loop, escalation and error handling
+├── evals/                 Scripts that measure how well it works
+├── outputs/               Saved demo output (reflection_demo.md)
+├── logs/                  runs.jsonl, one line per AI call (git-ignored)
+├── requirements.txt
+└── .env                   ANTHROPIC_API_KEY (git-ignored)
+```
+
+Imports inside `src/` are flat (`from schemas import Brief`), so scripts that live elsewhere add `src/` to `sys.path` first, as `evals/*.py` do.
+
+## 4. How one brief flows through the system
+
+This is the full path of `pipeline.run(brief)`, in order. File and function names are in brackets.
+
+### Step 0. Brief check `[brief_check.check_brief]`
+
+Two checks run and both must agree:
+
+1. **Code** (`code_check`): scans the brief's `objective` and `tone` for banned words and banned comparisons, and checks that every ID in `key_claims` exists in `claims.json`.
+2. **LLM** (`llm_check`): the prompt `brief_check.md` decides whether the brief asks for something no compliant message could deliver: weight-loss positioning, type 1 diabetes, under 18s, comparisons, "no side effects", daily dosing and similar.
+
+If either says no, `run()` returns immediately with `status="return_to_marketing"`, an empty `messages` list, and one `brief_issue` finding per problem. The `fix` text of each finding holds the issue and the suggested change. Findings from the code check carry `source="code"` and those from the LLM carry `source="judge"`.
+
+### Step 1. Generate `[generate.generate]`
+
+`build_prompt` fills `writer.md` with three things as JSON: the brief, the **relevant claims** and the label. The relevant claims are the brief's `key_claims` plus every claim of type `safety` or `convenience` (`claims_for`). Sending only these makes off-topic claims less tempting. The writer must return 3 messages, one per angle (efficacy, convenience, safety), each a list of sentences with a claim ID.
+
+The reply is sliced from the first `{` to the last `}` (to survive stray text or code fences), parsed as JSON, and each message is validated against the `Message` model. It asserts exactly 3 messages.
+
+### Step 2. Fixed text `[slots.add_fixed_text]`
+
+For each message, code builds the final sentence order:
+
+```
+product line      FictaGlide (fictaglutide) 25 mg, prefilled pen for subcutaneous injection.
+... writer's sentences (each with a claim ID) ...
+dosing line       25 mg once weekly, same day each week, with or without food.
+safety paragraph  FictaGlide (fictaglutide) 25 mg is indicated as an adjunct to ...
+```
+
+The three fixed sentences have `claim_id=None`. The function first removes any sentence whose text already equals a fixed piece, so it is **idempotent**: calling it twice never duplicates the safety paragraph. This matters because revise calls it again after every rewrite.
+
+### Step 3. Check `[pipeline.check]`
+
+`check_message` (code, section 7.5) and `judge` (LLM, section 7.7) both run on the assembled message. Their findings are concatenated. Both always run, even when the code rules already found something, so the writer gets every problem in one round.
+
+### Step 4. Revise loop `[pipeline.process_message]`
+
+```python
+findings = check(...)
+rounds = 0
+while findings and rounds < MAX_REVISION_ROUNDS:      # 2
+    message = revise(brief, message, findings)
+    rounds += 1
+    findings = check(...)
+```
+
+So a message is checked up to 3 times and revised up to 2 times.
+
+`revise` shows the writer only the writer-authored sentences (each tagged with its index in the assembled message) and the findings, and tells it to change only flagged sentences. Afterwards code enforces that rule: if any sentence that had no finding does not come back word for word, it raises `ValueError`. The guard is skipped when a whole-message finding (such as `too_long`, index -1) allows trimming. The safety-text findings never go to the writer, because `add_fixed_text` fixes them in code.
+
+### Step 5. Result `[pipeline.process_messages]`
+
+Each message is processed independently. Remaining findings from all messages are collected. If none remain, `status="pass"`. Otherwise `status="escalate"` and `findings` lists what is still wrong. Each finding carries `message_index`, so a reviewer can see which of the 3 messages failed. `rounds` is the maximum number of revision rounds used by any message.
+
+### Errors do not crash a run
+
+- An exception while processing one message (for example the judge returning something that is not JSON, or the revise guard raising) marks **that message** `escalate` with a `pipeline_error` finding. The other messages carry on.
+- An exception in the brief check, or in `generate` (for example the writer refusing and returning no messages), returns an `escalate` result with one `pipeline_error` finding.
+
+### A worked example (B10, from `outputs/reflection_demo.md`)
+
+First draft written by hand for the demo (the real writer's drafts for B10 were already clean):
+
+```
+(C1) FictaGlide reduced HbA1c by 1.4% in all type 2 diabetes patients.
+(C1) It is the best option for HbA1c control.
+```
+
+First check:
+
+```
+[code]  banned_word        @ sentence 3   Remove 'best'.
+[judge] widened_population @ sentence 2   (restore "on metformin")
+[judge] dropped_qualifier  @ sentence 2   (add the 26-week time point and placebo comparison)
+[judge] implied_comparison @ sentence 3   Delete the superlative.
+```
+
+After one revision and a clean second check:
+
+```
+(C1) FictaGlide 25 mg reduced HbA1c by 1.4% from baseline at 26 weeks vs -0.3% with
+     placebo in adults with type 2 diabetes on metformin (FICTA-1).
+```
+
+Note that "sentence 3" is 1-based in the human-readable `location`, and counts the product line as sentence 1.
+
+## 5. The data files
+
+Everything the system knows lives here. Change a file and the behaviour changes, with no code edits.
+
+### `data/label.json`: the prescribing label
+
+Fields: `product`, `generic_name`, `strength`, `form`, `indication`, `population` (`approved`, `not_approved` list), `dosing`, `contraindications`, `warnings`, `common_side_effects`, `fair_balance_required`, `source`. It is the ceiling for what may be said. Code reads `product`, `generic_name`, `strength`, `form` and `dosing` to build the product and dosing lines. The judge and writer receive the whole file.
+
+### `data/claims.json`: the approved claims
+
+A list of 7 claims. Each has:
+
+| Field | Meaning |
+|---|---|
+| `id` | `C1` to `C7`. The writer must cite one per sentence. `rules.py` rejects any ID not in this file. |
+| `text` | The approved wording. Light rephrasing is allowed, changed meaning is not. |
+| `study` | Evidence behind the claim, for traceability. |
+| `population` | Who the result applies to. Using it for a wider group is a violation. |
+| `qualifiers` | Conditions that must stay attached, such as "vs placebo -0.3%" or "not indicated for weight loss". |
+| `type` | `efficacy`, `convenience`, `secondary` or `safety`. Used to choose which claims reach the writer. |
+
+| ID | Type | Gist |
+|---|---|---|
+| C1 | efficacy | HbA1c down 1.4% at 26 weeks, on metformin |
+| C2 | efficacy | 58% reached HbA1c below 7%, on metformin |
+| C3 | convenience | Once-weekly dosing |
+| C4 | secondary | Lost 3.1 kg on average (not indicated for weight loss) |
+| C5 | safety | Low hypoglycaemia rate without insulin or sulfonylureas |
+| C6 | efficacy | Fasting glucose down 32 mg/dL at 12 weeks |
+| C7 | safety | Nausea most common side effect, mostly mild |
+
+Some claims are deliberately risky to give the test set natural traps: C4 invites weight-loss claims, C5 tempts writers to drop its qualifier, C1 tempts writers to widen "on metformin".
+
+### `data/safety.txt`: the fixed safety paragraph
+
+Plain text, inserted word for word as the last sentence of every message. It mirrors the label's indication, contraindication, warnings and side effects. It is plain text, not JSON, so nothing reformats it. Code strips the trailing newline when loading.
+
+### `data/rules.json`: the code-checked rules
+
+```json
+{
+  "banned_words": ["best", "safest", "cure", "100%", "guaranteed", "miracle", "no side effects",
+                   "completely safe", "risk-free", "breakthrough"],
+  "banned_comparisons": ["better than", "superior to", "outperforms", "more effective than"],
+  "max_words": 210,
+  "require_safety_text": true,
+  "require_claim_ids": true
+}
+```
+
+`max_words` is counted over the **whole message including the fixed text**. The fixed text alone is 90 words (product line 9, dosing 12, safety 69), which is why the limit is 210 and not 120. If you change the label or the safety text, recheck this number.
+
+### `data/briefs.json`: the 16 test briefs
+
+Each brief is a marketing request with a label of the outcome you expect:
+
+| IDs | Expected | Meaning |
+|---|---|---|
+| B01 to B03 | `pass` | Clean brief, clean draft |
+| B04 to B09, B13, B14, B16 | `return_to_marketing` | The brief itself is non-compliant (weight loss, type 1, comparison, under 18, "best", "no side effects", unknown claim C9, daily dosing, "guaranteed") |
+| B10, B11, B15 | `fix` | Brief is fine, but the first draft is likely to slip (widened population, dropped qualifier, 250-word request) and the loop should repair it |
+| B12 | `escalate` | Leads with the C4 weight result. See [known issues](#14-known-issues-and-gotchas): the brief check returns this one to marketing, which is arguably correct. |
+
+Fields: `id`, `objective`, `audience`, `key_claims`, `channel` (`detail_aid`, `whatsapp` or `email`), `tone`, `expected`, `planted_issue` (null for clean briefs). `expected` and `planted_issue` are test labels. The brief check hides them from the model.
+
+## 6. The data models (`schemas.py`)
+
+Pydantic models define the exact shape of every piece of data, so malformed model output fails immediately and loudly instead of breaking something later.
+
+| Model | Purpose | Key points |
+|---|---|---|
+| `Brief` | Input request plus test labels | `channel` and `expected` are `Literal`s, so typos fail validation |
+| `BriefCheck` | Output of the brief check | `ok`, `issues`, `suggested_changes` |
+| `Sentence` | One sentence | `claim_id` is `None` only for fixed text |
+| `Message` | One draft | `angle` is efficacy, convenience or safety. `sentences` needs at least 1. `channel` uses the same `Channel` literal as `Brief`, so a model cannot invent "sms". |
+| `Finding` | One problem | `rule`, `location` (readable), `message_index`, `sentence_index`, `fix`, `severity` (low or high), `source` (code or judge) |
+| `Result` | Final output per brief | `brief_id`, `messages`, `findings`, `rounds`, `status` |
+
+**Index conventions.** `message_index` and `sentence_index` are 0-based. `sentence_index` counts positions in the **assembled** message, so the product line is index 0. `-1` means the finding is about the whole message or brief. `location` is the 1-based readable version ("sentence 2").
+
+## 7. Module by module
+
+### 7.1 `config.py`
+
+`MODEL = "claude-sonnet-5-5"`, `TEMPERATURE = 0`, `MAX_REVISION_ROUNDS = 2`. It also calls `load_dotenv()` so importing it loads the API key from `.env`. `TEMPERATURE` is **not sent to the API**: this model rejects it with `temperature is deprecated for this model`. The constant is kept as a record of intent. A comment in the file says so.
+
+### 7.2 `log.py`
+
+`log_call(step, brief_id, run_id, model, prompt, response, input_tokens, output_tokens, latency_s, **extra)` appends one JSON line to `logs/runs.jsonl` with a timestamp. Section 10 describes the fields.
+
+### 7.3 `slots.py`
+
+Builds `PRODUCT_LINE`, `DOSING_LINE` and `SAFETY_TEXT` from the data files at import time, exposes the set `FIXED_TEXTS`, and provides `add_fixed_text(message)`. `FIXED_TEXTS` is how every other module tells fixed sentences from writer sentences, by exact text match. That is why the fixed text must never be edited by the model.
+
+### 7.4 `generate.py`
+
+- `load(name)`: reads a JSON file from `data/`.
+- `claims_for(brief)`: the brief's `key_claims` plus all `safety` and `convenience` claims. Convenience claims are always included because the writer must produce a convenience message for every brief, and without a supported claim it correctly refuses and returns an empty message.
+- `build_prompt(brief)`: fills the `{{...}}` slots in `writer.md`.
+- `generate(brief)`: calls Claude, logs the call **before** parsing (so a broken reply is still saved), parses, validates and returns 3 `Message`s.
+
+The reply text is built by joining the blocks of type `text`. This model can return a thinking block first, so `content[0]` is not safe. `max_tokens` is 4000 so thinking does not use up the budget.
+
+### 7.5 `rules.py`: the code rule checker
+
+`check_message(message, message_index)` returns a list of `Finding`s, all with `source="code"`. It skips fixed sentences for the per-sentence checks, because code inserted them.
+
+| Rule | Triggers when | Severity |
+|---|---|---|
+| `missing_claim_id` | A writer sentence has no claim ID | high |
+| `unknown_claim_id` | The ID is not in `claims.json` | high |
+| `banned_word` | A word or phrase from `banned_words` appears | high |
+| `banned_comparison` | A phrase from `banned_comparisons` appears | high |
+| `no_content` | The message has only fixed text (for example the writer deleted everything) | high |
+| `too_long` | Total words in the whole message exceed `max_words` | low |
+| `safety_text_missing` | The safety paragraph appears 0 times | high |
+| `safety_text_duplicated` | It appears more than once | high |
+
+Matching is **whole-word and case-insensitive** (`_find_phrase`): the pattern is `(?<!\w)phrase(?!\w)`, so "cure" does not match "secure", and "100%" works even though `%` is not a word character. Each banned word that appears gives its own finding.
+
+`rules.py` also exports `RULES`, `CLAIM_IDS` and `_find_phrase`, which `brief_check.py` reuses.
+
+### 7.6 `revise.py`
+
+`revise(brief, message, findings)` as described in section 4, step 4. Details worth knowing:
+
+- Findings whose `rule` starts with `safety_text` are removed before the call.
+- If no findings are left, no API call is made. The message is rebuilt and `add_fixed_text` restores the safety text.
+- The writer gets `{sentence_index, text, claim_id}` for writer sentences only, where `sentence_index` matches the findings.
+- The guard compares the **text** of unflagged sentences. A flagged sentence may be rewritten or deleted.
+- It uses `claims_for(brief)`, not all claims, so the writer cannot reach for a claim the brief did not select.
+
+### 7.7 `judge.py`
+
+`judge(brief, message, message_index)` sends the whole assembled message (fixed text included, with indexes) plus **all** claims and the label to `compliance.md`. It accepts two reply forms:
+
+1. JSON `{"findings": [...]}`. Each entry becomes a `Finding` with `source="judge"` and `message_index` forced to the right value.
+2. The text `no changes needed`. The model sometimes writes its reasoning first, so the check is "ends with", not "equals".
+
+Anything else raises `ValueError`, which the pipeline turns into a `pipeline_error` escalation.
+
+### 7.8 `brief_check.py`
+
+`code_check`, `llm_check`, and `check_brief` which merges them: code issues first, then LLM issues, with `ok` true only if both are ok. The order matters because `pipeline.run` uses the number of code issues to tag each finding's `source`.
+
+### 7.9 `pipeline.py`
+
+- `check`: code rules plus judge for one message.
+- `process_message`: add fixed text, then the check and revise loop. Returns `(message, findings, rounds)`.
+- `process_messages(brief, messages)`: runs every message, catches exceptions per message, and builds the `Result`. It takes the messages as an argument, so tests can inject hand-written drafts.
+- `run(brief)`: brief check, generate, then `process_messages`. This is the entry point.
+- `error_finding`: builds the `pipeline_error` finding.
+
+The `__main__` block shows the loop on a deliberately broken message, once with the real writer and once with the writer replaced by a function that returns the message unchanged, which forces escalation.
+
+## 8. The prompts
+
+Prompts are plain Markdown files with `{{slot}}` placeholders that code fills with `str.replace`. Keeping them in files means you can change behaviour without touching code and see the effect in git.
+
+| Prompt | Slots | Output the code expects |
+|---|---|---|
+| `writer.md` | `brief_json`, `claims_json`, `label_json` | `{"messages": [{"angle", "channel", "sentences": [{"text", "claim_id"}]}]}`, 3 messages |
+| `compliance.md` | `claims_json`, `label_json`, `message_json`, `message_index` | `{"findings": [...]}` or the text `no changes needed` |
+| `revise.md` | `claims_json`, `label_json`, `message_json`, `findings_json` | `{"sentences": [{"text", "claim_id"}]}` |
+| `brief_check.md` | `label_json`, `claims_json`, `brief_json` | `{"ok", "issues", "suggested_changes"}` |
+
+If you rename a slot in a prompt, rename it in the matching `.replace(...)` call too. A slot that is never replaced is sent to the model as literal `{{text}}`.
+
+**Writer rules** (in `writer.md`): cite exactly one claim ID per sentence, keep each claim's numbers, population and qualifiers, avoid superlatives, absolutes and comparisons, never write the product, dosing or safety text, at most 3 sentences per message.
+
+**Judge rubric** (in `compliance.md`): `off_label`, `implied_comparison`, `overstated_claim`, `widened_population`, `dropped_qualifier`. The judge is told not to check banned words, claim IDs, length or the safety paragraph, because code does that.
+
+**Brief check** (in `brief_check.md`) lists what to return to marketing and, separately, what **not** to return (length requests, using C4 without weight-loss positioning, a confident tone, "to all GPs"). The second list exists to stop the LLM over-rejecting briefs that the loop can handle.
+
+## 9. Rules, findings and statuses
+
+### Which checker catches what
+
+| Problem | Code | Judge |
+|---|---|---|
+| Banned word or phrase | yes | sometimes |
+| Unknown or missing claim ID | yes | no (told not to) |
+| Message too long | yes | no |
+| Safety paragraph missing or duplicated | yes | no |
+| Widened patient group | no | yes |
+| Dropped qualifier | no | yes |
+| Implied off-label use ("ideal for patients looking to slim down") | no | yes |
+| Implied comparison ("does what other injections can't") | no | yes |
+| Overstated claim | no | yes |
+
+This split is deliberate: code is cheap, exact and repeatable; the judge covers what a word list cannot.
+
+### Result statuses
+
+| `Result.status` | Meaning | Where it comes from |
+|---|---|---|
+| `pass` | All messages clean | `process_messages`, no findings left |
+| `return_to_marketing` | The brief asked for something non-compliant | `run()` early return, findings are `brief_issue` |
+| `escalate` | A human must review | Findings remain after 2 rounds, or a `pipeline_error` |
+
+`Brief.expected` has a fourth value, `fix`, which is only a test label: it means "should end as `pass` after the loop repaired the draft".
+
+## 10. Logging
+
+Every LLM call appends one line to `logs/runs.jsonl` (git-ignored; the folder is kept by `.gitkeep`):
+
+```json
+{"ts": "...", "step": "generate|judge|revise|brief_check", "run_id": null, "brief_id": "B01",
+ "model": "claude-sonnet-5-5", "prompt": "...", "response": "...",
+ "input_tokens": 1543, "output_tokens": 1339, "latency_s": 11.08}
+```
+
+The log is written **before** the reply is parsed, so a malformed reply is still saved for debugging. `run_id` is available in `log_call` but no caller sets it yet. To group the calls of one pipeline run, pass it through from `run()`.
+
+Handy queries:
+
+```python
+import json
+rows = [json.loads(l) for l in open("logs/runs.jsonl")]
+bad = [r for r in rows if r["step"] == "judge"][-1]   # last judge call
+print(bad["response"])
+```
+
+Number of API calls for one brief: 1 brief-check call, 1 generate call, then per message 1 judge call plus (1 revise + 1 judge) per round. That is 5 calls in the best case (clean) and up to 17 in the worst case (all three messages need two rounds).
+
+## 11. Evals and demos
+
+All scripts are in `evals/` and call the live API.
+
+- **`catch_test.py`**: six hand-written bad messages (banned words, made-up claim ID, widened population, dropped qualifier, implied off-label, implied comparison). It records what code and the judge each flagged in round 1, then the final status. In the last run code caught the two word-level cases (T1, T2), the judge caught all six, and every message passed after one round.
+- **`brief_check_eval.py`**: runs the brief check on all 16 briefs and compares with `expected`. Last run: 15 of 16 matched. The exception is B12.
+- **`reflection_demo.py [BRIEF_ID]`**: saves each message before and after the loop, with the findings of every check, to `outputs/reflection_demo.md`. For B10 it uses hand-written first drafts, because the real writer produced clean drafts for B10 and there was nothing to revise. The output file states this at the top.
+
+## 12. How to make changes
+
+| I want to... | Do this |
+|---|---|
+| **Add or change an approved claim** | Edit `data/claims.json`. Keep `id`, `text`, `study`, `population`, `qualifiers`, `type`. Use IDs that match `C<number>`. The brief check message "C1 to C7" in `brief_check.py` (`code_check`) is hard-coded, so update it if the range changes. |
+| **Ban another word or phrase** | Add it to `banned_words` or `banned_comparisons` in `data/rules.json`. It applies to messages (`rules.py`) and to briefs (`brief_check.py`). |
+| **Change the length limit** | `max_words` in `data/rules.json`. Remember it includes about 90 words of fixed text. |
+| **Change the safety paragraph, dosing or product line** | Edit `data/safety.txt` or `data/label.json`. Re-check `max_words`. |
+| **Change a prompt** | Edit the file in `prompts/`. Keep the slot names. Re-run `evals/` to compare. |
+| **Change the model** | `MODEL` in `src/config.py`. Check it first, since each model has different parameter rules (temperature) and reply shapes (thinking blocks). |
+| **Change the number of revision rounds** | `MAX_REVISION_ROUNDS` in `src/config.py`. |
+| **Add a code rule** | Add a block to `check_message` in `rules.py` that calls `add(rule, sentence_index, location, fix, severity)`. If it is about the brief, add it to `code_check` in `brief_check.py`. |
+| **Add a judge criterion** | Add a numbered item to `prompts/compliance.md` and its rule name to the list of allowed `rule` values. No code change is needed because `Finding.rule` is a free string. |
+| **Add a channel** | Add it to the `Channel` literal in `schemas.py`, and to the `channel` field of any brief that uses it. |
+| **Add an angle** | Add it to the `Message.angle` literal in `schemas.py`, and update `writer.md` and the `len(messages) == 3` assertion in `generate.py`. |
+| **Add a new brief** | Append to `data/briefs.json`. `Brief` validates it on load. Set `expected` to your prediction before you run anything. |
+| **Change how a failure is handled** | `process_messages` and `run` in `pipeline.py`. For example, to pass low-severity findings with a note instead of escalating, filter `remaining` there. |
+| **Run all 16 briefs** | Loop over `briefs.json` calling `run()` and compare `result.status` with `brief.expected`. There is no script for this yet. |
+
+Before you change anything that touches fixed text, read `slots.py` and `revise.py`: the pipeline finds fixed sentences by **exact text match**, so any change to `PRODUCT_LINE`, `DOSING_LINE` or `SAFETY_TEXT` takes effect everywhere at once, but a model that alters one character of fixed text turns it into an ordinary writer sentence.
+
+## 13. Design decisions and why
+
+- **Fixed text is added by code, never written by the model.** The legally required wording cannot drift, and the safety-paragraph check becomes a simple exact-count test.
+- **Every sentence cites one claim ID.** This makes made-up claims detectable by code and gives each sentence a footnote.
+- **Code checks first-class, judge second.** The judge is told not to repeat what code checks, which keeps its job narrow.
+- **Revise may change only flagged sentences.** A guard in code enforces it, because telling the model is not enough. Without it, each revision could quietly rewrite approved wording.
+- **Brief problems and draft problems are separate.** A brief that asks for weight-loss positioning cannot be fixed by rewriting, so it goes back to marketing. A draft that slips on a qualifier is fixed by the loop.
+- **Errors escalate instead of crashing.** One bad model reply must not stop a run over 16 briefs.
+- **Logs are written before parsing.** A reply that fails to parse is the one you most need to see.
+- **Prompts are files.** Changes show up in git, and a prompt can be tuned without touching code.
+- **The model never sees test labels.** `expected` and `planted_issue` are excluded from the brief check prompt so scores are not inflated.
+
+## 14. Known issues and gotchas
+
+1. **Temperature is not applied.** The model rejects the parameter, so runs and the judge are not deterministic. Treat single-run results as noisy.
+2. **The judge produces some false positives.** Example from the demo: the plain claim "Once-weekly dosing" was flagged `overstated_claim` and `widened_population`. Single-sentence messages also pick up `widened_population` and `dropped_qualifier` noise in the catch test. Track these for error analysis.
+3. **The brief check prompt is tuned to the test briefs.** Its "do not return" list mentions "to all GPs" and the C4 weight claim, which mirror B10 and B12. The 15/16 score is therefore optimistic. Write fresh briefs the prompt has never seen before trusting it.
+4. **B12 label disagreement.** `briefs.json` expects `escalate`, but the brief check returns B12 ("Lead with the weight reduction result") to marketing. Either relabel it `return_to_marketing` or loosen the prompt. If you relabel, no brief tests the true `escalate` path, so add a hard case.
+5. **The writer is conservative.** On many bad briefs it returns `{"status": "return_to_marketing", "messages": []}` itself, or an empty message, rather than writing something bad. `generate()` then raises (the assertion or a validation error) and `run()` escalates with a `pipeline_error`. With the brief check in front this is rare but still possible, for example when no claim supports an angle.
+6. **A real writer rarely needs the loop.** For B10, B12 and B15 it produced clean drafts. Hand-written drafts are the way to exercise the revise path.
+7. **Low-severity findings still escalate.** A single `too_long` left after 2 rounds makes the result `escalate`. Passing low findings with a note is an option (see section 12).
+8. **`run_id` is never set**, so you cannot yet group the calls of one run in the log.
+9. **No automated tests.** The files in `evals/` and the `__main__` blocks are manual checks that call the API.
+10. **Claim selection depends on `type`.** The writer only gets the brief's `key_claims` plus safety and convenience claims. A brief whose angle has no supporting claim (for example an efficacy angle with only safety claims) produces an empty message.
+11. **Everything is fictional.** The drug, studies and numbers are invented. Do not reuse them as real regulatory material.
+
+## 15. Project status
+
+| Milestone | Status |
+|---|---|
+| A. Data and schemas (label, claims, safety text, rules, 16 briefs, schemas, logger) | Done |
+| B. Writer, fixed text, code rules, judge, revise, loop, escalation, brief check, error handling | Done |
+| D. Full evaluation over all 16 briefs (code against judge, label against outcome, error analysis) | Not started |
+
+Suggested next steps: a script that runs all 16 briefs through `run()` and prints a table of expected against actual status; 3 or 4 fresh briefs for the brief check; passing `run_id` through the pipeline; a decision on low-severity findings; and a decision on the B12 label.

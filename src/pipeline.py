@@ -1,5 +1,7 @@
 """Pipeline: generate -> fixed text -> (code rules + judge -> revise) x up to 2 -> escalate."""
-from brief_check import check_brief
+from itertools import zip_longest
+
+from brief_check import check_brief, code_check
 from config import MAX_REVISION_ROUNDS
 from generate import generate, load
 from judge import judge
@@ -56,10 +58,13 @@ def run(brief: Brief) -> Result:
     except Exception as e:
         return escalate("brief check", e)
     if not bc.ok:
+        n_code = len(code_check(brief).issues)   # check_brief lists code issues first
+        pairs = zip_longest(bc.issues, bc.suggested_changes, fillvalue="")   # never drop an issue
         findings = [Finding(rule="brief_issue", location="brief", message_index=-1,
-                            sentence_index=-1, fix=f"{issue} Suggested change: {change}",
-                            severity="high", source="judge")
-                    for issue, change in zip(bc.issues, bc.suggested_changes)]
+                            sentence_index=-1,
+                            fix=f"{issue} Suggested change: {change}" if change else issue,
+                            severity="high", source="code" if i < n_code else "judge")
+                    for i, (issue, change) in enumerate(pairs)]
         return Result(brief_id=brief.id, messages=[], findings=findings, rounds=0,
                       status="return_to_marketing")
     try:
