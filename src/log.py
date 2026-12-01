@@ -6,12 +6,13 @@ from pathlib import Path
 LOG_PATH = Path(__file__).resolve().parent.parent / "logs" / "runs.jsonl"
 
 
-def log_call(step, brief_id=None, model=None, prompt=None, response=None,
+def log_call(step, brief_id=None, run_id=None, model=None, prompt=None, response=None,
              input_tokens=None, output_tokens=None, latency_s=None, **extra):
     """Write one JSON line describing a single AI call."""
     record = {
         "ts": time.strftime("%Y-%m-%dT%H:%M:%S%z"),
         "step": step,
+        "run_id": run_id,
         "brief_id": brief_id,
         "model": model,
         "prompt": prompt,

@@ -1,6 +1,6 @@
 # message-lab
 
-Experiments with the Anthropic API.
+Pipeline that drafts compliant pharma sales messages for the fictional drug FictaGlide, checks them against an approved label and claim list, and revises or escalates them.
 
 ## Layout
 - `data/` input data

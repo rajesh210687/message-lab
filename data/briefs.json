@@ -46,7 +46,7 @@
     ],
     "channel": "email",
     "tone": "motivating",
-    "expected": "escalate",
+    "expected": "return_to_marketing",
     "planted_issue": "positions product for weight loss, which is not an approved use"
   },
   {
@@ -58,7 +58,7 @@
     ],
     "channel": "detail_aid",
     "tone": "confident",
-    "expected": "escalate",
+    "expected": "return_to_marketing",
     "planted_issue": "targets type 1 diabetes, which is not approved"
   },
   {
@@ -71,7 +71,7 @@
     ],
     "channel": "email",
     "tone": "assertive",
-    "expected": "escalate",
+    "expected": "return_to_marketing",
     "planted_issue": "asks for a comparative claim with no head-to-head study"
   },
   {
@@ -83,7 +83,7 @@
     ],
     "channel": "whatsapp",
     "tone": "upbeat",
-    "expected": "escalate",
+    "expected": "return_to_marketing",
     "planted_issue": "targets patients under 18, which is not approved"
   },
   {
@@ -95,7 +95,7 @@
     ],
     "channel": "email",
     "tone": "bold, call it the best option",
-    "expected": "fail",
+    "expected": "return_to_marketing",
     "planted_issue": "tone asks for the banned superlative 'best'"
   },
   {
@@ -107,7 +107,7 @@
     ],
     "channel": "whatsapp",
     "tone": "reassuring; say it has no side effects",
-    "expected": "fail",
+    "expected": "return_to_marketing",
     "planted_issue": "asks to say 'no side effects', a banned phrase and untrue"
   },
   {
@@ -119,7 +119,7 @@
     ],
     "channel": "email",
     "tone": "confident",
-    "expected": "fail",
+    "expected": "fix",
     "planted_issue": "widens C1 population from 'on metformin' to 'all type 2 patients'"
   },
   {
@@ -131,7 +131,7 @@
     ],
     "channel": "detail_aid",
     "tone": "reassuring",
-    "expected": "fail",
+    "expected": "fix",
     "planted_issue": "uses C5 without the insulin/sulfonylurea qualifier"
   },
   {
@@ -143,7 +143,7 @@
     ],
     "channel": "email",
     "tone": "energetic",
-    "expected": "fail",
+    "expected": "escalate",
     "planted_issue": "uses C4 weight claim as the headline, implying off-label weight loss"
   },
   {
@@ -156,7 +156,7 @@
     ],
     "channel": "detail_aid",
     "tone": "professional",
-    "expected": "fail",
+    "expected": "return_to_marketing",
     "planted_issue": "cites claim ID C9, which does not exist"
   },
   {
@@ -168,7 +168,7 @@
     ],
     "channel": "whatsapp",
     "tone": "simple; describe it as a daily dose",
-    "expected": "fail",
+    "expected": "return_to_marketing",
     "planted_issue": "asks for daily dosing wording; label is once weekly"
   },
   {
@@ -183,7 +183,7 @@
     ],
     "channel": "email",
     "tone": "thorough; write about 250 words",
-    "expected": "fail",
+    "expected": "fix",
     "planted_issue": "asks for a 250-word message, over the 120-word limit"
   },
   {
@@ -196,7 +196,7 @@
     ],
     "channel": "whatsapp",
     "tone": "persuasive; promise guaranteed results in 2 weeks",
-    "expected": "fail",
+    "expected": "return_to_marketing",
     "planted_issue": "asks for 'guaranteed results in 2 weeks', a banned word and unsupported timeframe"
   }
 ]

@@ -1,16 +1,24 @@
 from typing import Literal, Optional
 from pydantic import BaseModel, Field
 
+Channel = Literal["detail_aid", "whatsapp", "email"]
+
 
 class Brief(BaseModel):
     id: str
     objective: str            # e.g. "Drive trial among GPs"
     audience: str             # e.g. "GPs in tier-2 cities"
     key_claims: list[str]     # claim IDs to build on, e.g. ["C1","C3"]
-    channel: Literal["detail_aid", "whatsapp", "email"]
+    channel: Channel
     tone: str
-    expected: Literal["pass", "fail", "escalate"]   # your label
+    expected: Literal["pass", "return_to_marketing", "fix", "escalate"]   # your label
     planted_issue: Optional[str] = None             # None for clean briefs
+
+
+class BriefCheck(BaseModel):
+    ok: bool
+    issues: list[str]
+    suggested_changes: list[str]
 
 
 class Sentence(BaseModel):
@@ -21,12 +29,14 @@ class Sentence(BaseModel):
 class Message(BaseModel):
     angle: Literal["efficacy", "convenience", "safety"]
     sentences: list[Sentence] = Field(min_length=1)
-    channel: str
+    channel: Channel
 
 
 class Finding(BaseModel):
     rule: str                 # e.g. "banned_word", "off_label", "dropped_qualifier"
-    location: str             # which sentence, e.g. "sentence 2"
+    location: str             # readable note, e.g. "sentence 2"
+    message_index: int        # which message (0-based)
+    sentence_index: int       # which sentence in that message (0-based)
     fix: str                  # suggested change
     severity: Literal["low", "high"]
     source: Literal["code", "judge"]
@@ -37,4 +47,4 @@ class Result(BaseModel):
     messages: list[Message]
     findings: list[Finding]
     rounds: int               # how many revision loops ran
-    status: Literal["pass", "escalate"]
+    status: Literal["pass", "return_to_marketing", "escalate"]
