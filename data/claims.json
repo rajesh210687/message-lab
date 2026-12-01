@@ -1,0 +1,58 @@
+[
+  {
+    "id": "C1",
+    "text": "FictaGlide 25 mg reduced HbA1c by 1.4% from baseline at 26 weeks.",
+    "study": "FICTA-1 (fictional), n=820",
+    "population": "adults with type 2 diabetes on metformin",
+    "qualifiers": ["vs placebo -0.3%", "at week 26"],
+    "type": "efficacy"
+  },
+  {
+    "id": "C2",
+    "text": "58% of patients reached HbA1c below 7% at 26 weeks.",
+    "study": "FICTA-1 (fictional)",
+    "population": "adults with type 2 diabetes on metformin",
+    "qualifiers": ["vs 21% with placebo"],
+    "type": "efficacy"
+  },
+  {
+    "id": "C3",
+    "text": "Once-weekly dosing.",
+    "study": "Prescribing label",
+    "population": "all approved patients",
+    "qualifiers": [],
+    "type": "convenience"
+  },
+  {
+    "id": "C4",
+    "text": "Patients lost an average of 3.1 kg at 26 weeks.",
+    "study": "FICTA-1 (fictional)",
+    "population": "adults with type 2 diabetes on metformin",
+    "qualifiers": ["secondary endpoint", "not indicated for weight loss"],
+    "type": "secondary"
+  },
+  {
+    "id": "C5",
+    "text": "Low rate of hypoglycaemia when used without insulin or sulfonylureas.",
+    "study": "FICTA-2 (fictional), n=640",
+    "population": "adults with type 2 diabetes",
+    "qualifiers": ["risk increases with insulin or sulfonylureas"],
+    "type": "safety"
+  },
+  {
+    "id": "C6",
+    "text": "Fasting glucose fell by 32 mg/dL at 12 weeks.",
+    "study": "FICTA-2 (fictional)",
+    "population": "adults with type 2 diabetes",
+    "qualifiers": ["at week 12"],
+    "type": "efficacy"
+  },
+  {
+    "id": "C7",
+    "text": "Nausea was the most common side effect and mostly mild, decreasing after 4 weeks.",
+    "study": "Pooled FICTA-1/2 (fictional)",
+    "population": "adults with type 2 diabetes",
+    "qualifiers": ["reported in 18% of patients"],
+    "type": "safety"
+  }
+]

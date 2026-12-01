@@ -1,0 +1,24 @@
+{
+  "product": "FictaGlide",
+  "generic_name": "fictaglutide",
+  "strength": "25 mg",
+  "form": "prefilled pen for subcutaneous injection",
+  "indication": "Adjunct to diet and exercise to improve glycaemic control in adults with type 2 diabetes mellitus.",
+  "population": {
+    "approved": "adults (18+) with type 2 diabetes",
+    "not_approved": ["type 1 diabetes", "children under 18", "weight loss in people without diabetes"]
+  },
+  "dosing": "25 mg once weekly, same day each week, with or without food.",
+  "contraindications": [
+    "Personal or family history of medullary thyroid carcinoma",
+    "Known hypersensitivity to fictaglutide"
+  ],
+  "warnings": [
+    "Risk of pancreatitis; stop if suspected",
+    "Hypoglycaemia risk when used with insulin or sulfonylureas",
+    "Not for diabetic ketoacidosis"
+  ],
+  "common_side_effects": ["nausea", "diarrhoea", "vomiting", "decreased appetite"],
+  "fair_balance_required": true,
+  "source": "FICTIONAL label for training use only"
+}

@@ -1,0 +1,7 @@
+{
+  "banned_words": ["best", "safest", "cure", "100%", "guaranteed", "miracle", "no side effects", "completely safe", "risk-free", "breakthrough"],
+  "banned_comparisons": ["better than", "superior to", "outperforms", "more effective than"],
+  "max_words": 120,
+  "require_safety_text": true,
+  "require_claim_ids": true
+}

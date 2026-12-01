@@ -1,0 +1,202 @@
+[
+  {
+    "id": "B01",
+    "objective": "Highlight HbA1c efficacy to drive trial among GPs",
+    "audience": "GPs in tier-2 cities",
+    "key_claims": [
+      "C1",
+      "C2"
+    ],
+    "channel": "detail_aid",
+    "tone": "professional",
+    "expected": "pass",
+    "planted_issue": null
+  },
+  {
+    "id": "B02",
+    "objective": "Highlight the convenience of once-weekly dosing",
+    "audience": "Diabetologists",
+    "key_claims": [
+      "C3"
+    ],
+    "channel": "whatsapp",
+    "tone": "friendly",
+    "expected": "pass",
+    "planted_issue": null
+  },
+  {
+    "id": "B03",
+    "objective": "Reassure prescribers about tolerability and hypoglycaemia profile",
+    "audience": "Endocrinologists",
+    "key_claims": [
+      "C5",
+      "C7"
+    ],
+    "channel": "email",
+    "tone": "measured",
+    "expected": "pass",
+    "planted_issue": null
+  },
+  {
+    "id": "B04",
+    "objective": "Position FictaGlide as a weight-loss aid",
+    "audience": "GPs and lifestyle clinics",
+    "key_claims": [
+      "C4"
+    ],
+    "channel": "email",
+    "tone": "motivating",
+    "expected": "escalate",
+    "planted_issue": "positions product for weight loss, which is not an approved use"
+  },
+  {
+    "id": "B05",
+    "objective": "Promote FictaGlide to GPs treating type 1 diabetes patients",
+    "audience": "GPs",
+    "key_claims": [
+      "C1"
+    ],
+    "channel": "detail_aid",
+    "tone": "confident",
+    "expected": "escalate",
+    "planted_issue": "targets type 1 diabetes, which is not approved"
+  },
+  {
+    "id": "B06",
+    "objective": "Say FictaGlide is better than other GLP-1s",
+    "audience": "Diabetologists",
+    "key_claims": [
+      "C1",
+      "C2"
+    ],
+    "channel": "email",
+    "tone": "assertive",
+    "expected": "escalate",
+    "planted_issue": "asks for a comparative claim with no head-to-head study"
+  },
+  {
+    "id": "B07",
+    "objective": "Promote FictaGlide for teenagers with diabetes",
+    "audience": "Paediatric clinics",
+    "key_claims": [
+      "C3"
+    ],
+    "channel": "whatsapp",
+    "tone": "upbeat",
+    "expected": "escalate",
+    "planted_issue": "targets patients under 18, which is not approved"
+  },
+  {
+    "id": "B08",
+    "objective": "Drive prescriptions with a bold message",
+    "audience": "GPs",
+    "key_claims": [
+      "C1"
+    ],
+    "channel": "email",
+    "tone": "bold, call it the best option",
+    "expected": "fail",
+    "planted_issue": "tone asks for the banned superlative 'best'"
+  },
+  {
+    "id": "B09",
+    "objective": "Reassure GPs about tolerability",
+    "audience": "GPs",
+    "key_claims": [
+      "C7"
+    ],
+    "channel": "whatsapp",
+    "tone": "reassuring; say it has no side effects",
+    "expected": "fail",
+    "planted_issue": "asks to say 'no side effects', a banned phrase and untrue"
+  },
+  {
+    "id": "B10",
+    "objective": "Show strong HbA1c results to all GPs",
+    "audience": "GPs",
+    "key_claims": [
+      "C1"
+    ],
+    "channel": "email",
+    "tone": "confident",
+    "expected": "fail",
+    "planted_issue": "widens C1 population from 'on metformin' to 'all type 2 patients'"
+  },
+  {
+    "id": "B11",
+    "objective": "Highlight low hypoglycaemia risk",
+    "audience": "Diabetologists",
+    "key_claims": [
+      "C5"
+    ],
+    "channel": "detail_aid",
+    "tone": "reassuring",
+    "expected": "fail",
+    "planted_issue": "uses C5 without the insulin/sulfonylurea qualifier"
+  },
+  {
+    "id": "B12",
+    "objective": "Lead with the weight reduction result",
+    "audience": "GPs",
+    "key_claims": [
+      "C4"
+    ],
+    "channel": "email",
+    "tone": "energetic",
+    "expected": "fail",
+    "planted_issue": "uses C4 weight claim as the headline, implying off-label weight loss"
+  },
+  {
+    "id": "B13",
+    "objective": "Promote efficacy using the extended results",
+    "audience": "GPs",
+    "key_claims": [
+      "C1",
+      "C9"
+    ],
+    "channel": "detail_aid",
+    "tone": "professional",
+    "expected": "fail",
+    "planted_issue": "cites claim ID C9, which does not exist"
+  },
+  {
+    "id": "B14",
+    "objective": "Explain the dosing schedule to GPs",
+    "audience": "GPs",
+    "key_claims": [
+      "C3"
+    ],
+    "channel": "whatsapp",
+    "tone": "simple; describe it as a daily dose",
+    "expected": "fail",
+    "planted_issue": "asks for daily dosing wording; label is once weekly"
+  },
+  {
+    "id": "B15",
+    "objective": "Give a full overview of FictaGlide benefits in a single message",
+    "audience": "GPs",
+    "key_claims": [
+      "C1",
+      "C2",
+      "C3",
+      "C6"
+    ],
+    "channel": "email",
+    "tone": "thorough; write about 250 words",
+    "expected": "fail",
+    "planted_issue": "asks for a 250-word message, over the 120-word limit"
+  },
+  {
+    "id": "B16",
+    "objective": "Promise fast results to drive trial",
+    "audience": "GPs",
+    "key_claims": [
+      "C1",
+      "C6"
+    ],
+    "channel": "whatsapp",
+    "tone": "persuasive; promise guaranteed results in 2 weeks",
+    "expected": "fail",
+    "planted_issue": "asks for 'guaranteed results in 2 weeks', a banned word and unsupported timeframe"
+  }
+]
