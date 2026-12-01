@@ -1,4 +1,5 @@
 """Pipeline: generate -> fixed text -> (code rules + judge -> revise) x up to 2 -> escalate."""
+from brief_check import check_brief
 from config import MAX_REVISION_ROUNDS
 from generate import generate, load
 from judge import judge
@@ -24,10 +25,19 @@ def process_message(brief: Brief, message: Message, index: int):
     return message, findings, rounds
 
 
+def error_finding(index: int, where: str, error: Exception) -> Finding:
+    return Finding(rule="pipeline_error", location=where, message_index=index, sentence_index=-1,
+                   fix=f"{type(error).__name__}: {str(error)[:200]}. A human should review.",
+                   severity="high", source="code")
+
+
 def process_messages(brief: Brief, messages: list[Message]) -> Result:
     final, remaining, rounds = [], [], 0
     for i, m in enumerate(messages):
-        m, findings, r = process_message(brief, m, i)
+        try:
+            m, findings, r = process_message(brief, m, i)
+        except Exception as e:           # a bad reply must escalate this message, not stop the run
+            m, findings, r = add_fixed_text(m), [error_finding(i, f"message {i + 1}", e)], 0
         final.append(m)
         remaining += findings          # anything still failing after the last round
         rounds = max(rounds, r)
@@ -36,7 +46,27 @@ def process_messages(brief: Brief, messages: list[Message]) -> Result:
 
 
 def run(brief: Brief) -> Result:
-    return process_messages(brief, generate(brief))
+    """Brief check first. A non-compliant brief goes back to marketing with no drafting."""
+    def escalate(where, e):
+        return Result(brief_id=brief.id, messages=[], findings=[error_finding(-1, where, e)],
+                      rounds=0, status="escalate")
+
+    try:
+        bc = check_brief(brief)
+    except Exception as e:
+        return escalate("brief check", e)
+    if not bc.ok:
+        findings = [Finding(rule="brief_issue", location="brief", message_index=-1,
+                            sentence_index=-1, fix=f"{issue} Suggested change: {change}",
+                            severity="high", source="judge")
+                    for issue, change in zip(bc.issues, bc.suggested_changes)]
+        return Result(brief_id=brief.id, messages=[], findings=findings, rounds=0,
+                      status="return_to_marketing")
+    try:
+        drafts = generate(brief)
+    except Exception as e:                # the writer refused, or returned an unusable reply
+        return escalate("generate", e)
+    return process_messages(brief, drafts)
 
 
 if __name__ == "__main__":
