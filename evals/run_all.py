@@ -44,8 +44,11 @@ def usage_since(offset: int):
     with LOG_PATH.open("rb") as f:
         f.seek(offset)
         for line in f:
-            rec = json.loads(line)
-            if rec["step"] in API_STEPS:
+            try:
+                rec = json.loads(line)
+            except json.JSONDecodeError:      # a damaged log line must not kill an eval
+                continue
+            if rec.get("step") in API_STEPS:
                 calls += 1
                 tin += rec.get("input_tokens") or 0
                 tout += rec.get("output_tokens") or 0

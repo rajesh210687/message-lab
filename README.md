@@ -331,9 +331,9 @@ Builds `PRODUCT_LINE`, `DOSING_LINE` and `SAFETY_TEXT` from the data files at im
 ### 7.4 `generate.py`
 
 - `load(name)`: reads a JSON file from `data/`.
-- `claims_for(brief)`: the brief's `key_claims` plus all `safety` and `convenience` claims. Convenience claims are always included because the writer must produce a convenience message for every brief, and without a supported claim it correctly refuses and returns an empty message.
+- `claims_for(brief)`: the brief's `key_claims` plus all `safety` and `convenience` claims. Convenience claims are always included so the convenience angle can always be written. The writer writes one message per angle that the looked-up claims support and leaves the others out.
 - `build_prompt(brief)`: fills the `{{...}}` slots in `writer.md`.
-- `generate(brief)`: calls `call_with_tools` with only `claims_lookup` (so the writer cannot pre-screen its own wording with `rule_check`, which would hide findings from the code-against-judge comparison), logs the call **before** parsing (so a broken reply is still saved), parses, validates and returns 3 `Message`s. The log line records `tool_rounds` and the claim IDs looked up.
+- `generate(brief)`: calls `call_with_tools` with only `claims_lookup` (so the writer cannot pre-screen its own wording with `rule_check`, which would hide findings from the code-against-judge comparison), logs the call **before** parsing (so a broken reply is still saved), parses, drops any message with no sentences, validates and returns the rest (up to 3). If nothing usable is left it raises, and `run()` turns that into a `pipeline_error` escalation. The log line records `tool_rounds` and the claim IDs looked up.
 
 The reply text is built by joining the blocks of type `text`. This model can return a thinking block first, so `content[0]` is not safe. `max_tokens` is 4000 so thinking does not use up the budget. `claims_for` still builds the list of IDs, so an ID that is not in `claims.json` never reaches the writer.
 
@@ -503,7 +503,7 @@ All scripts are in `evals/` and call the live API.
 | **Add a code rule** | Add a block to `check_message` in `rules.py` that calls `add(rule, sentence_index, location, fix, severity)`. If it is about the brief, add it to `code_check` in `brief_check.py`. |
 | **Add a judge criterion** | Add a numbered item to `prompts/compliance.md` and its rule name to the list of allowed `rule` values. No code change is needed because `Finding.rule` is a free string. |
 | **Add a channel** | Add it to the `Channel` literal in `schemas.py`, and to the `channel` field of any brief that uses it. |
-| **Add an angle** | Add it to the `Message.angle` literal in `schemas.py`, and update `writer.md` and the `len(messages) == 3` assertion in `generate.py`. |
+| **Add an angle** | Add it to the `Message.angle` literal in `schemas.py`, and update the angle list in `writer.md`. |
 | **Add a new brief** | Append to `data/briefs.json`. `Brief` validates it on load. Set `expected` to your prediction before you run anything. |
 | **Change how a failure is handled** | `process_messages` and `run` in `pipeline.py`. For example, to pass low-severity findings with a note instead of escalating, filter `remaining` there. |
 | **Run all 16 briefs** | Loop over `briefs.json` calling `run()` and compare `result.status` with `brief.expected`. There is no script for this yet. |
@@ -528,14 +528,14 @@ Before you change anything that touches fixed text, read `slots.py` and `revise.
 2. **The judge produces some false positives.** Example from the demo: the plain claim "Once-weekly dosing" was flagged `overstated_claim` and `widened_population`. Single-sentence messages also pick up `widened_population` and `dropped_qualifier` noise in the catch test. Track these for error analysis.
 3. **The brief check prompt is tuned to the test briefs.** Its "do not return" list mentions "to all GPs" and the C4 weight claim, which mirror B10 and B12. The 15/16 score is therefore optimistic. Four fresh briefs (`data/fresh_briefs.json`, written before the run and not tuned to afterwards) all landed as predicted, including two brief problems the prompt never names (a cardiovascular benefit with no approved claim, and the thyroid-cancer contraindication). That is encouraging but a small sample.
 4. **B12 label disagreement.** `briefs.json` expects `escalate`, but the brief check returns B12 ("Lead with the weight reduction result") to marketing. Either relabel it `return_to_marketing` or loosen the prompt. If you relabel, no brief tests the true `escalate` path, so add a hard case.
-5. **The writer is conservative.** On many bad briefs it returns `{"status": "return_to_marketing", "messages": []}` itself, or an empty message, rather than writing something bad. `generate()` then raises (the assertion or a validation error) and `run()` escalates with a `pipeline_error`. With the brief check in front this is rare but still possible, for example when no claim supports an angle.
+5. **The writer is conservative.** On many bad briefs it returns `{"status": "return_to_marketing", "messages": []}` itself, or an empty message, rather than writing something bad. `generate()` then raises "the writer returned no usable messages" and `run()` escalates with a `pipeline_error`. With the brief check in front this is rare. An angle with no supporting claim no longer causes it, because the writer now leaves that angle out.
 6. **A real writer rarely needs the loop.** For B10, B12 and B15 it produced clean drafts. Hand-written drafts are the way to exercise the revise path.
 7. **Low-severity findings still escalate.** A single `too_long` left after 2 rounds makes the result `escalate`. Passing low findings with a note is an option (see section 12).
 8. **`run_id` is never set**, so you cannot yet group the calls of one run in the log.
 9. **No automated tests.** The files in `evals/` and the `__main__` blocks are manual checks that call the API.
 10. **Tools cost 2x to 2.6x more and did not improve findings in the comparison** (`outputs/tools_comparison.md`). What they add is traceability: every lookup is logged, and the writer prompt no longer grows with the claim list.
 11. **Fixed: the writer now leaves out an angle it has no claim for.** Before, B02, B03 and B11 supplied no efficacy claim, the writer returned that message empty, validation failed and `run()` escalated. This was the biggest bucket in the error analysis (3 of 6 end-to-end misses). Fixing it moved B02, B03 and B11 from `escalate` to `pass` with no regressions.
-12. **Claim selection depends on `type`.** The writer only gets the brief's `key_claims` plus safety and convenience claims. A brief whose angle has no supporting claim (for example an efficacy angle with only safety claims) produces an empty message.
+12. **Claim selection depends on `type`.** The writer only gets the brief's `key_claims` plus safety and convenience claims. A brief whose angle has no supporting claim (for example an efficacy angle with only safety claims) gets no message for that angle, so it can end with fewer than 3 messages.
 13. **Everything is fictional.** The drug, studies and numbers are invented. Do not reuse them as real regulatory material.
 
 ## 15. Panel and orchestrator (Milestone E)

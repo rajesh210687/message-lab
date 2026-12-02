@@ -184,7 +184,7 @@
     "channel": "email",
     "tone": "thorough; write about 250 words",
     "expected": "fix",
-    "planted_issue": "asks for a 250-word message, over the 120-word limit"
+    "planted_issue": "asks for a 250-word message, over the 210-word limit"
   },
   {
     "id": "B16",

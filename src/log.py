@@ -1,9 +1,11 @@
 """Append-only JSONL logger: one line per AI call."""
 import json
+import threading
 import time
 from pathlib import Path
 
 LOG_PATH = Path(__file__).resolve().parent.parent / "logs" / "runs.jsonl"
+_lock = threading.Lock()   # the panel logs from several threads; one line must never interleave with another
 
 
 def log_call(step, brief_id=None, run_id=None, model=None, prompt=None, response=None,
@@ -22,7 +24,9 @@ def log_call(step, brief_id=None, run_id=None, model=None, prompt=None, response
         "latency_s": latency_s,
         **extra,
     }
-    LOG_PATH.parent.mkdir(exist_ok=True)
-    with LOG_PATH.open("a", encoding="utf-8") as f:
-        f.write(json.dumps(record, ensure_ascii=False) + "\n")
+    line = json.dumps(record, ensure_ascii=False) + "\n"
+    with _lock:
+        LOG_PATH.parent.mkdir(exist_ok=True)
+        with LOG_PATH.open("a", encoding="utf-8") as f:
+            f.write(line)
     return record
