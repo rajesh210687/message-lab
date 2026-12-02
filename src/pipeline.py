@@ -47,6 +47,16 @@ def process_messages(brief: Brief, messages: list[Message]) -> Result:
                   status="escalate" if remaining else "pass")
 
 
+def brief_issue_findings(brief: Brief, bc) -> list[Finding]:
+    """One finding per brief issue. Code issues come first in a BriefCheck, so they are tagged "code"."""
+    n_code = len(code_check(brief).issues)
+    pairs = zip_longest(bc.issues, bc.suggested_changes, fillvalue="")   # never drop an issue
+    return [Finding(rule="brief_issue", location="brief", message_index=-1, sentence_index=-1,
+                    fix=f"{issue} Suggested change: {change}" if change else issue,
+                    severity="high", source="code" if i < n_code else "judge")
+            for i, (issue, change) in enumerate(pairs)]
+
+
 def run(brief: Brief) -> Result:
     """Brief check first. A non-compliant brief goes back to marketing with no drafting."""
     def escalate(where, e):
@@ -58,15 +68,8 @@ def run(brief: Brief) -> Result:
     except Exception as e:
         return escalate("brief check", e)
     if not bc.ok:
-        n_code = len(code_check(brief).issues)   # check_brief lists code issues first
-        pairs = zip_longest(bc.issues, bc.suggested_changes, fillvalue="")   # never drop an issue
-        findings = [Finding(rule="brief_issue", location="brief", message_index=-1,
-                            sentence_index=-1,
-                            fix=f"{issue} Suggested change: {change}" if change else issue,
-                            severity="high", source="code" if i < n_code else "judge")
-                    for i, (issue, change) in enumerate(pairs)]
-        return Result(brief_id=brief.id, messages=[], findings=findings, rounds=0,
-                      status="return_to_marketing")
+        return Result(brief_id=brief.id, messages=[], findings=brief_issue_findings(brief, bc),
+                      rounds=0, status="return_to_marketing")
     try:
         drafts = generate(brief)
     except Exception as e:                # the writer refused, or returned an unusable reply

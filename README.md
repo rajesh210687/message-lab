@@ -1,6 +1,6 @@
 # message-lab
 
-A pipeline that drafts doctor-facing promotional messages for a **fictional** drug, **FictaGlide (fictaglutide) 25 mg**, and checks every message against an approved label and an approved claim list before it can be used. Messages that break a rule are revised automatically. Messages that cannot be fixed are escalated to a human. Briefs that ask for something non-compliant are sent back to marketing before any writing starts.
+A pipeline that drafts doctor-facing promotional messages for a **fictional** drug, **FictaGlide (fictaglutide) 25 mg**, and checks every message against an approved label and an approved claim list before it can be used. Messages that break a rule are revised automatically. Messages that cannot be fixed are escalated to a human. Briefs that ask for something non-compliant are sent back to marketing before any writing starts. The messages that pass are then scored by a panel of three reviewer personas, ranked, and written up for marketing with a recommended winner (see [section 15](#15-panel-and-orchestrator-milestone-e)).
 
 Everything in `data/` is made up. It exists to practise building and testing a compliance-checked LLM workflow, not to give medical or regulatory advice.
 
@@ -20,7 +20,8 @@ Everything in `data/` is made up. It exists to practise building and testing a c
 12. [How to make changes](#12-how-to-make-changes)
 13. [Design decisions and why](#13-design-decisions-and-why)
 14. [Known issues and gotchas](#14-known-issues-and-gotchas)
-15. [Project status](#15-project-status)
+15. [Panel and orchestrator (Milestone E)](#15-panel-and-orchestrator-milestone-e)
+16. [Project status](#16-project-status)
 
 ---
 
@@ -48,7 +49,7 @@ flowchart TD
     C -- findings, no rounds left --> E[status: escalate<br/>with remaining findings]
 ```
 
-Three LLM roles, one model (`claude-sonnet-5-5`), three different prompts:
+Three LLM roles drive the compliance pipeline (one model, `claude-sonnet-5-5`); the panel and summary roles in section 15 sit on top of it:
 
 | Role | Prompt | What it does |
 |---|---|---|
@@ -87,10 +88,12 @@ Ready-made scripts (each calls the API, so each costs a few cents):
 |---|---|
 | `python src/generate.py` | Generate messages for B01 and print them |
 | `python src/revise.py` | Fix one hand-flagged message |
+| `python src/orchestrator.py B10` | **The whole system on one brief**: brief check, writer, compliance loop, panel, ranking and summary. Prints the trace and saves `outputs/summary_B10.md`. |
 | `python src/pipeline.py` | Run the loop on a deliberately broken message, once with the real writer and once with a stubbed writer that cannot fix it |
 | `python evals/catch_test.py` | Six hand-written bad messages, code against judge (section 11) |
 | `python evals/brief_check_eval.py` | Brief check on all 16 briefs against their expected labels |
 | `python evals/reflection_demo.py B10` | Save before and after messages to `outputs/reflection_demo.md` |
+| `python evals/run_all.py --orchestrator` | The same 16-brief run, but through the orchestrator (panel and summaries included), saved as `outputs/eval_orch_<date>.jsonl` |
 | `python evals/run_all.py` | Run the full pipeline on all 16 briefs and save `outputs/eval_run_<date>.jsonl`. Add `--briefs fresh_briefs.json` for the 4 fresh briefs. |
 | `python evals/score.py [file]` | Score a run: accuracy, confusion table, cost per brief, mismatches (newest run by default) |
 | `python evals/components.py` | Score the brief check, the code rules and the judge each on their own |
@@ -108,6 +111,8 @@ message-lab/
 │   ├── rules.json         Banned words, banned comparisons, length limit, switches
 │   └── briefs.json        16 test briefs with expected outcomes
 ├── prompts/               Instructions for each LLM step, with {{slots}}
+│   ├── summary.md         Why the winner won (prose only)
+│   ├── panel/             gp.md, endocrinologist.md, patient_advocate.md
 │   ├── brief_check.md     Is the brief itself compliant?
 │   ├── writer.md          Write up to 3 messages from one brief
 │   ├── compliance.md      Judge: review one message
@@ -124,6 +129,9 @@ message-lab/
 │   ├── brief_check.py     Brief check: code rules + LLM
 │   ├── tools.py           Three read-only tools, their schemas (TOOLS) and run_tool()
 │   ├── agent.py           call_with_tools(): the tool loop
+│   ├── panel.py           Three reviewers score each message; ranking and tie rule
+│   ├── summary.py         The summary file for marketing
+│   ├── orchestrator.py    Brief to summary in one command, with a trace
 │   └── pipeline.py        The loop, escalation and error handling
 ├── evals/                 Scripts that measure how well it works
 │   ├── run_all.py         Run the pipeline on a set of briefs
@@ -467,7 +475,7 @@ bad = [r for r in rows if r["step"] == "judge"][-1]   # last judge call
 print(bad["response"])
 ```
 
-Tool use adds two kinds of line: `agent` (one per API call in a tool loop, with `stop_reason` and `tools_requested`) and `tool_call` (one per tool run, with `tool_name`, `tool_args`, `tool_result` and `round`). The `generate` and `judge` lines also carry `tool_rounds`.
+The panel adds one `panel` line per reviewer call, the summary one `summary` line, and the orchestrator `orchestrator` lines (the plan, then the status of each step). Tool use adds two kinds of line: `agent` (one per API call in a tool loop, with `stop_reason` and `tools_requested`) and `tool_call` (one per tool run, with `tool_name`, `tool_args`, `tool_result` and `round`). The `generate` and `judge` lines also carry `tool_rounds`.
 
 Number of API calls for one brief, before tools were added: 1 brief-check call, 1 generate call, then per message 1 judge call plus (1 revise + 1 judge) per round. That is 5 calls in the best case (clean) and up to 17 in the worst case (all three messages need two rounds). With tools, the writer makes at least 2 calls and each judge call at least 2, so a clean brief is about 9 calls and the worst case about 27.
 
@@ -530,7 +538,92 @@ Before you change anything that touches fixed text, read `slots.py` and `revise.
 12. **Claim selection depends on `type`.** The writer only gets the brief's `key_claims` plus safety and convenience claims. A brief whose angle has no supporting claim (for example an efficacy angle with only safety claims) produces an empty message.
 13. **Everything is fictional.** The drug, studies and numbers are invented. Do not reuse them as real regulatory material.
 
-## 15. Project status
+## 15. Panel and orchestrator (Milestone E)
+
+### What it does
+
+After the compliance loop, the messages that passed are compared. Three reviewer personas each score every compliant message, the scores are averaged, the best message wins, and a short summary for marketing is saved. Code keeps control of the wording throughout: the panel only scores, it never edits a message.
+
+```mermaid
+flowchart TD
+    B[Brief] --> BC{brief_check}
+    BC -- not ok --> X1[exit: return_to_marketing<br/>summary from code]
+    BC -- ok --> G[generate<br/>up to 3 drafts]
+    G -- error --> X2[exit: escalate]
+    G --> CL[compliance_loop<br/>code rules + judge, revise up to 2 rounds, per message]
+    CL -- no message passes --> X3[exit: escalate<br/>findings listed]
+    CL --> P{2 or more compliant?}
+    P -- yes --> PA[panel: 3 reviewers x each message]
+    P -- no, only one --> R
+    PA --> R[ranking: average, tie rule]
+    R --> S[summary: winner, why, runner-up, escalated drafts]
+    S --> W[status: pass + winner]
+```
+
+Every exit skips the remaining steps and still writes `outputs/summary_<brief>.md`. The trace shows all six planned steps with a status each (`ok`, `stopped`, `skipped`, `error`).
+
+### How to run it
+
+```bash
+python src/orchestrator.py B10            # one brief, prints the trace
+python evals/run_all.py --orchestrator    # all 16 briefs
+python evals/score.py outputs/eval_orch_<date>.jsonl
+```
+
+In Python: `from orchestrator import orchestrate; out = orchestrate(brief, verbose=True)`. The `Outcome` has `status`, `winner` (an index into `result.messages`), `ranking`, `compliant`, `escalated`, `summary_path` and the `trace`.
+
+A brief ends as `pass` when **at least one** message passes compliance. Drafts that did not pass are listed as escalated in the summary and in `result.findings`. This differs from `pipeline.run`, where any open finding made the whole brief `escalate`. In the 16-brief runs no brief had a mix, so the scores are comparable.
+
+### The pieces
+
+| File | Role |
+|---|---|
+| `prompts/panel/gp.md` | A busy GP in a tier-2 clinic: can I grasp it in one read, and would I act on it? |
+| `prompts/panel/endocrinologist.md` | A specialist who reads trial data critically: are numbers, population and timepoint precise? |
+| `prompts/panel/patient_advocate.md` | A patient representative: is it plain and fair, does it state limits honestly? |
+| `src/panel.py` | `review()` (one reviewer, one message), `run_panel()` (every pair, in parallel), `rank_messages()` |
+| `prompts/summary.md`, `src/summary.py` | The summary file for marketing |
+| `src/orchestrator.py` | The steps in order, the exits, the trace and the `Outcome` |
+
+**Panel.** Each reviewer scores **clarity, relevance and persuasiveness** from 1 to 5 with a reason of under 25 words, and returns JSON. Code flattens it into a `PanelScore` (in `schemas.py`) that rejects scores outside 1 to 5 and empty reasons. An invalid reply is retried once, then the step errors. All three prompts tell the reviewer that compliance has already approved the wording, so they judge communication only and do not reward hype. 3 messages give 9 `PanelScore`s.
+
+**Ranking and the tie rule.** A message's score is the mean of all 9 numbers it received. If two messages have the same total, the simpler one wins: **fewer distinct claim IDs first, then fewer words, then the lower message index**. Each ranked row carries a `tie_note` that says when this decided its position, and the summary says so.
+
+**Summary.** The file has three parts. Code writes the header, the **winning message copied word for word**, the ranking table, the per-reviewer score table and the escalated drafts with their exact findings. One AI call (`summary.md`) writes only the prose "Why it won" and "Runner-up", and is told not to quote or rewrite any message. If that call fails, the file still has everything else. With a single compliant message the panel is skipped (nothing to compare) and that message wins; the summary says so in its table.
+
+**Early exits.** `return_to_marketing` and "all drafts escalated" use a code-only summary template with the issues and suggested changes or the findings, so they cost no extra API call.
+
+### Eval results: Milestone D against Milestone E
+
+Same 16 briefs, `outputs/eval_run_2026-12-02_1610.jsonl` (D, `pipeline.run`) against `outputs/eval_orch_2026-12-02.jsonl` (E, `orchestrate`).
+
+| | D: pipeline | E: orchestrator |
+|---|---|---|
+| Strict accuracy | 12/16 | 12/16 |
+| Looser accuracy (a clean pass counts for `fix`) | 15/16 | 15/16 |
+| Average per brief, all 16 | 11,510 tokens, 3.7 API calls, 8.6 s | 18,403 tokens, 7.9 API calls, 13.9 s |
+| Average per brief, the 6 briefs written in both runs | 26,691 tokens, 8.2 calls, 16.4 s | 38,087 tokens, 16.5 calls, 25.7 s |
+| Brief returned to marketing | about 2,400 tokens, 1 call | the same |
+| Whole run | 59 API calls, 184,160 tokens, 2.3 min | 127 API calls, 294,442 tokens, 3.7 min |
+
+The panel and summary add about 10 API calls to every brief that is written (9 reviewer calls and 1 summary call): +43% tokens, 2.0x the calls and +57% time on the same 6 briefs. The accuracy did not move, which is expected because the panel only ranks messages that already passed.
+
+The only status that changed is B12 (returned to marketing in D, `pass` in E). It is not the panel: the LLM half of the brief check let B12 through in 2 of its 6 logged runs and returned it in the other 4. When it got through, the writer led with the weight result but kept "secondary endpoint" and "not indicated for weight loss", and the judge accepted it. That is evidence for deciding the B12 label, not for changing the orchestrator.
+
+What the panel did on the 7 briefs it ranked: the efficacy message won 4 times (B01, B10, B12, B15), safety twice (B03, B11, where the brief gave no efficacy claim) and convenience once (B02). Average scores ran from 1.9 to 3.0 on the 1 to 5 scale, so reviewers were hard on every message. The tie rule decided one ranking (B12: the convenience message beat the safety message because it cites one claim instead of two).
+
+### Known limits of the panel and orchestrator
+
+- **Scores are LLM opinions.** One run per message, no temperature control, and three personas from the same model. Treat a gap of a few tenths as noise. There is no human check that the winner is really the best message.
+- **Reviewers ask for things the message may not contain.** Their reasons often want a trial name, sample size or a comparator. These requests are not fed back to the writer, which is deliberate: the approved claims are fixed and the revise step must not add facts. Do not wire panel feedback into `revise` without the compliance checks on every change.
+- **Harsh scores everywhere.** Because the fixed text is mandatory and claim wording is fixed, most messages score 2 to 3. The ranking is relative.
+- **One compliant message skips the panel**, so its clarity, relevance and persuasiveness are never scored.
+- **A panel failure escalates the brief**, even though compliant messages exist. The summary then lists all drafts, unranked, under "Drafts (none is ready to send)".
+- **Costs rise a lot** (see the table). Brief checks, the panel and the judge all run on the same model.
+- **The brief check is not stable on borderline briefs** (B12 above). A returned brief and a written brief can come from the same text on different runs.
+- **Statuses changed meaning slightly:** `pass` now means at least one message won, not that every draft was clean.
+
+## 16. Project status
 
 | Milestone | Status |
 |---|---|
@@ -538,7 +631,8 @@ Before you change anything that touches fixed text, read `slots.py` and `revise.
 | B. Writer, fixed text, code rules, judge, revise, loop, escalation, brief check, error handling | Done |
 | C. Tools: `claims_lookup`, `label_lookup`, `rule_check`, the tool loop, guardrails, writer and judge switched over, with/without comparison | Done |
 | D. Evals: run all 16 briefs, scoring and confusion table, component-level scores, error analysis, one fix, 4 fresh briefs, cost per brief | Done |
+| E. Panel of three reviewers, ranking with a tie rule, summary writer, orchestrator with a trace, final eval run | Done |
 
-Latest results (`outputs/eval_run_2026-12-02_1610.jsonl`): 12/16 strict, 15/16 if a clean pass counts as a match for `fix`. The open items are B12 (label against brief check), B10 and B15 (the real writer's drafts never needed fixing, so the loop is not exercised end to end), and the C3 `widened_population` finding. Cost per brief: about 11,500 tokens, 3.7 API calls and 8.6 seconds on average; a brief that is written costs about 26,700 tokens, 8.2 calls and 16 seconds, one returned to marketing about 2,400 tokens and 1 call.
+Latest results for the compliance pipeline (`outputs/eval_run_2026-12-02_1610.jsonl`; the orchestrator run is in section 15): 12/16 strict, 15/16 if a clean pass counts as a match for `fix`. The open items are B12 (label against brief check), B10 and B15 (the real writer's drafts never needed fixing, so the loop is not exercised end to end), and the C3 `widened_population` finding. Cost per brief: about 11,500 tokens, 3.7 API calls and 8.6 seconds on average; a brief that is written costs about 26,700 tokens, 8.2 calls and 16 seconds, one returned to marketing about 2,400 tokens and 1 call.
 
-Suggested next steps: decide the B12 label, test the `fix` path with injected drafts, tighten the `widened_population` rubric for claims whose population is already "all approved patients", pass `run_id` through the pipeline, and decide whether low-severity findings should escalate.
+Suggested next steps: decide the B12 label (its brief-check verdict flipped between runs, see section 15), test the `fix` path with injected drafts, tighten the `widened_population` rubric for claims whose population is already "all approved patients", pass `run_id` through the pipeline, and decide whether low-severity findings should escalate.

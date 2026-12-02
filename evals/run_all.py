@@ -4,11 +4,11 @@ Output: outputs/eval_run_<date>.jsonl  (a time is added if that file already exi
 Each line: brief_id, expected, status, match, rounds, findings, messages, api_calls,
            input_tokens, output_tokens, seconds, error
 
-Run: python evals/run_all.py [--briefs fresh_briefs.json]
+Run: python evals/run_all.py [--briefs fresh_briefs.json] [--orchestrator]
      (sequential; calls the API a lot. A different briefs file writes eval_<name>_<date>.jsonl)
 
 API calls and tokens are counted from logs/runs.jsonl lines written during each brief.
-Only the lines that are one API call each are counted (brief_check, revise, agent), so
+Only the lines that are one API call each are counted (brief_check, revise, agent, panel, summary), so
 the summary lines that generate and judge write (which repeat their totals) are skipped.
 """
 import argparse
@@ -24,10 +24,11 @@ sys.path.insert(0, str(ROOT / "src"))
 from generate import load  # noqa: E402
 from log import LOG_PATH  # noqa: E402
 from pipeline import run  # noqa: E402
+from orchestrator import orchestrate  # noqa: E402
 from schemas import Brief  # noqa: E402
 from score import cost_summary  # noqa: E402
 
-API_STEPS = {"brief_check", "revise", "agent"}
+API_STEPS = {"brief_check", "revise", "agent", "panel", "summary"}
 # What the pipeline's final status should be for each expected label.
 EXPECTED_STATUS = {"pass": "pass", "fix": "pass",
                    "return_to_marketing": "return_to_marketing", "escalate": "escalate"}
@@ -51,11 +52,13 @@ def usage_since(offset: int):
     return calls, tin, tout
 
 
-def main(briefs_file="briefs.json"):
+def main(briefs_file="briefs.json", use_orchestrator=False):
     out_dir = ROOT / "outputs"
     out_dir.mkdir(exist_ok=True)
     stamp = datetime.now().strftime("%Y-%m-%d")
     prefix = "eval_run" if briefs_file == "briefs.json" else f"eval_{Path(briefs_file).stem}"
+    if use_orchestrator:
+        prefix = prefix.replace("eval_run", "eval_orch", 1) if prefix == "eval_run" else prefix + "_orch"
     path = out_dir / f"{prefix}_{stamp}.jsonl"
     if path.exists():
         path = out_dir / f"{prefix}_{datetime.now().strftime('%Y-%m-%d_%H%M')}.jsonl"
@@ -65,13 +68,14 @@ def main(briefs_file="briefs.json"):
     for brief in briefs:
         offset, start, error = log_size(), time.time(), None
         try:
-            result = run(brief)
+            outcome = orchestrate(brief) if use_orchestrator else None
+            result = outcome.result if outcome else run(brief)
         except Exception as e:          # run() already catches most errors; this is a last resort
-            result, error = None, f"{type(e).__name__}: {e}"
+            outcome, result, error = None, None, f"{type(e).__name__}: {e}"
         seconds = round(time.time() - start, 1)
         calls, tin, tout = usage_since(offset)
 
-        status = result.status if result else "crashed"
+        status = (outcome.status if outcome else result.status) if result else "crashed"
         row = {
             "brief_id": brief.id,
             "expected": brief.expected,
@@ -88,6 +92,10 @@ def main(briefs_file="briefs.json"):
             "seconds": seconds,
             "error": error,
         }
+        if outcome:                       # orchestrator extras
+            row.update({"winner": outcome.winner, "compliant": outcome.compliant,
+                        "escalated": outcome.escalated, "ranking": outcome.ranking,
+                        "summary_path": outcome.summary_path})
         rows.append(row)
         with path.open("a", encoding="utf-8") as f:       # saved as it goes, so a crash keeps progress
             f.write(json.dumps(row, ensure_ascii=False) + "\n")
@@ -107,4 +115,6 @@ def main(briefs_file="briefs.json"):
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("--briefs", default="briefs.json", help="a file in data/ (default briefs.json)")
-    main(ap.parse_args().briefs)
+    ap.add_argument("--orchestrator", action="store_true", help="run the full orchestrator (panel and summary) instead of pipeline.run")
+    args = ap.parse_args()
+    main(args.briefs, args.orchestrator)

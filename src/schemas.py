@@ -48,3 +48,19 @@ class Result(BaseModel):
     findings: list[Finding]
     rounds: int               # how many revision loops ran
     status: Literal["pass", "return_to_marketing", "escalate"]
+
+
+class PanelScore(BaseModel):
+    """One reviewer's scores for one message."""
+    reviewer: str
+    message_index: int
+    clarity: int = Field(ge=1, le=5)
+    relevance: int = Field(ge=1, le=5)
+    persuasiveness: int = Field(ge=1, le=5)
+    clarity_reason: str = Field(min_length=1)
+    relevance_reason: str = Field(min_length=1)
+    persuasiveness_reason: str = Field(min_length=1)
+
+    @property
+    def total(self) -> int:
+        return self.clarity + self.relevance + self.persuasiveness
