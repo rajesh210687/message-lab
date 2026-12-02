@@ -40,8 +40,11 @@ def generate(brief: Brief) -> list[Message]:
     if out["stop_reason"] != "end_turn":
         raise RuntimeError(f"writer did not finish: stop_reason={out['stop_reason']}")
     data = json.loads(text[text.find("{"): text.rfind("}") + 1])
-    messages = [Message(**m) for m in data["messages"]]
-    assert len(messages) == 3, f"expected 3 messages, got {len(messages)}"
+    # The writer may leave out an angle it has no claim for. Drop any empty message,
+    # but if nothing is left the brief cannot be written, so fail loudly.
+    messages = [Message(**m) for m in data["messages"] if m.get("sentences")]
+    if not messages:
+        raise ValueError("the writer returned no usable messages")
     return messages
 
 if __name__ == "__main__":

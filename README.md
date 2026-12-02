@@ -39,7 +39,7 @@ In regulated pharma marketing, every promotional sentence must trace back to an 
 flowchart TD
     B[Brief from marketing] --> BC{Brief check<br/>code rules + LLM}
     BC -- not ok --> RM[status: return_to_marketing<br/>reasons + suggested changes]
-    BC -- ok --> G[Generate: writer drafts 3 messages<br/>efficacy, convenience, safety]
+    BC -- ok --> G[Generate: writer drafts up to 3 messages<br/>efficacy, convenience, safety]
     G --> S[Add fixed text<br/>product line, dosing, safety paragraph]
     S --> C{Check message<br/>code rules + judge}
     C -- no findings --> P[status: pass]
@@ -85,14 +85,17 @@ Ready-made scripts (each calls the API, so each costs a few cents):
 
 | Command | What it does |
 |---|---|
-| `python src/generate.py` | Generate 3 messages for B01 and print them |
+| `python src/generate.py` | Generate messages for B01 and print them |
 | `python src/revise.py` | Fix one hand-flagged message |
 | `python src/pipeline.py` | Run the loop on a deliberately broken message, once with the real writer and once with a stubbed writer that cannot fix it |
 | `python evals/catch_test.py` | Six hand-written bad messages, code against judge (section 11) |
 | `python evals/brief_check_eval.py` | Brief check on all 16 briefs against their expected labels |
 | `python evals/reflection_demo.py B10` | Save before and after messages to `outputs/reflection_demo.md` |
+| `python evals/run_all.py` | Run the full pipeline on all 16 briefs and save `outputs/eval_run_<date>.jsonl`. Add `--briefs fresh_briefs.json` for the 4 fresh briefs. |
+| `python evals/score.py [file]` | Score a run: accuracy, confusion table, cost per brief, mismatches (newest run by default) |
+| `python evals/components.py` | Score the brief check, the code rules and the judge each on their own |
 
-There is **no automated test suite** and **no single command that runs all 16 briefs through `run()`** yet. See [Project status](#15-project-status).
+There is **no automated test suite**: the scripts in `evals/` are manual checks that call the API. See [Project status](#15-project-status).
 
 ## 3. Repository layout
 
@@ -106,7 +109,7 @@ message-lab/
 │   └── briefs.json        16 test briefs with expected outcomes
 ├── prompts/               Instructions for each LLM step, with {{slots}}
 │   ├── brief_check.md     Is the brief itself compliant?
-│   ├── writer.md          Write 3 messages from one brief
+│   ├── writer.md          Write up to 3 messages from one brief
 │   ├── compliance.md      Judge: review one message
 │   └── revise.md          Fix only the flagged sentences
 ├── src/
@@ -115,7 +118,7 @@ message-lab/
 │   ├── log.py             One JSON line per AI call
 │   ├── slots.py           Fixed text inserted by code
 │   ├── rules.py           Code rule checker (no LLM)
-│   ├── generate.py        Writer call: brief to 3 messages
+│   ├── generate.py        Writer call: brief to up to 3 messages
 │   ├── judge.py           Judge call: message to findings (uses tools)
 │   ├── revise.py          Writer call: fix flagged sentences
 │   ├── brief_check.py     Brief check: code rules + LLM
@@ -123,8 +126,12 @@ message-lab/
 │   ├── agent.py           call_with_tools(): the tool loop
 │   └── pipeline.py        The loop, escalation and error handling
 ├── evals/                 Scripts that measure how well it works
+│   ├── run_all.py         Run the pipeline on a set of briefs
+│   ├── score.py           Accuracy, confusion table and cost
+│   ├── components.py      Brief check, code rules and judge scored separately
+│   ├── tools_comparison.py  With tools against without tools
 │   └── no_tools_prompts/  Old prompts (full claims/label pasted in) for comparison
-├── outputs/               Saved demo output (reflection_demo.md)
+├── outputs/               Eval runs (.jsonl) and reports (.md)
 ├── logs/                  runs.jsonl, one line per AI call (git-ignored)
 ├── requirements.txt
 └── .env                   ANTHROPIC_API_KEY (git-ignored)
@@ -147,9 +154,9 @@ If either says no, `run()` returns immediately with `status="return_to_marketing
 
 ### Step 1. Generate `[generate.generate]`
 
-`build_prompt` fills `writer.md` with the brief, the label, and the **IDs** of the relevant claims (not their text). The relevant claims are the brief's `key_claims` plus every claim of type `safety` or `convenience` (`claims_for`). The writer has only the `claims_lookup` tool and must call it for each ID it plans to use, so it works from the exact approved wording. The call goes through `call_with_tools` (section 7.11). The writer must return 3 messages, one per angle (efficacy, convenience, safety), each a list of sentences with a claim ID.
+`build_prompt` fills `writer.md` with the brief, the label, and the **IDs** of the relevant claims (not their text). The relevant claims are the brief's `key_claims` plus every claim of type `safety` or `convenience` (`claims_for`). The writer has only the `claims_lookup` tool and must call it for each ID it plans to use, so it works from the exact approved wording. The call goes through `call_with_tools` (section 7.11). The writer returns one message for each angle (efficacy, convenience, safety) that the looked-up claims can support, up to 3, each a list of sentences with a claim ID. An angle with no supporting claim is left out, never padded.
 
-Once the loop ends, the reply is sliced from the first `{` to the last `}` (to survive stray text or code fences), parsed as JSON, and each message is validated against the `Message` model. It asserts exactly 3 messages.
+Once the loop ends, the reply is sliced from the first `{` to the last `}` (to survive stray text or code fences), parsed as JSON, and each message is validated against the `Message` model. Any message with no sentences is dropped, and if none are left `generate` raises an error, which `run()` turns into a `pipeline_error` escalation.
 
 ### Step 2. Fixed text `[slots.add_fixed_text]`
 
@@ -185,7 +192,7 @@ So a message is checked up to 3 times and revised up to 2 times.
 
 ### Step 5. Result `[pipeline.process_messages]`
 
-Each message is processed independently. Remaining findings from all messages are collected. If none remain, `status="pass"`. Otherwise `status="escalate"` and `findings` lists what is still wrong. Each finding carries `message_index`, so a reviewer can see which of the 3 messages failed. `rounds` is the maximum number of revision rounds used by any message.
+Each message is processed independently. Remaining findings from all messages are collected. If none remain, `status="pass"`. Otherwise `status="escalate"` and `findings` lists what is still wrong. Each finding carries `message_index`, so a reviewer can see which message failed. `rounds` is the maximum number of revision rounds used by any message.
 
 ### Errors do not crash a run
 
@@ -398,7 +405,7 @@ Prompts are plain Markdown files with `{{slot}}` placeholders that code fills wi
 
 | Prompt | Slots | Output the code expects |
 |---|---|---|
-| `writer.md` | `brief_json`, `claim_ids`, `label_json` | `{"messages": [{"angle", "channel", "sentences": [{"text", "claim_id"}]}]}`, 3 messages |
+| `writer.md` | `brief_json`, `claim_ids`, `label_json` | `{"messages": [{"angle", "channel", "sentences": [{"text", "claim_id"}]}]}`, 1 to 3 messages |
 | `compliance.md` | `claims_json`, `message_json`, `message_index` (the label comes from `label_lookup`) | `{"findings": [...]}` or the text `no changes needed` |
 | `revise.md` | `claims_json`, `label_json`, `message_json`, `findings_json` | `{"sentences": [{"text", "claim_id"}]}` |
 | `brief_check.md` | `label_json`, `claims_json`, `brief_json` | `{"ok", "issues", "suggested_changes"}` |
@@ -471,6 +478,7 @@ All scripts are in `evals/` and call the live API.
 - **`catch_test.py`**: six hand-written bad messages (banned words, made-up claim ID, widened population, dropped qualifier, implied off-label, implied comparison). It records what code and the judge each flagged in round 1, then the final status. In the last run code caught the two word-level cases (T1, T2), the judge caught all six, and every message passed after one round.
 - **`brief_check_eval.py`**: runs the brief check on all 16 briefs and compares with `expected`. Last run: 15 of 16 matched. The exception is B12.
 - **`tools_comparison.py`**: runs the writer and judge with and without tools on 5 briefs and writes `outputs/tools_comparison.md`. Result: tools about doubled the API calls (1.8x writer tokens, 2.6x judge tokens) and did not improve the findings in this sample (5 of 6 messages identical, the 6th was one finding worse).
+- **`run_all.py`**, **`score.py`**, **`components.py`**: the full run, the scoring (strict accuracy counts a pass with 0 revision rounds as `pass`, and a pass after at least one round as `fix`) and the per-stage scores. In the component test every stage caught what it owns (brief check 9/9, code rules 6/6, judge 7/7) on hand-written drafts, so the end-to-end misses came from the glue between stages and from test design.
 - **`reflection_demo.py [BRIEF_ID]`**: saves each message before and after the loop, with the findings of every check, to `outputs/reflection_demo.md`. For B10 it uses hand-written first drafts, because the real writer produced clean drafts for B10 and there was nothing to revise. The output file states this at the top.
 
 ## 12. How to make changes
@@ -510,7 +518,7 @@ Before you change anything that touches fixed text, read `slots.py` and `revise.
 
 1. **Temperature is not applied.** The model rejects the parameter, so runs and the judge are not deterministic. Treat single-run results as noisy.
 2. **The judge produces some false positives.** Example from the demo: the plain claim "Once-weekly dosing" was flagged `overstated_claim` and `widened_population`. Single-sentence messages also pick up `widened_population` and `dropped_qualifier` noise in the catch test. Track these for error analysis.
-3. **The brief check prompt is tuned to the test briefs.** Its "do not return" list mentions "to all GPs" and the C4 weight claim, which mirror B10 and B12. The 15/16 score is therefore optimistic. Write fresh briefs the prompt has never seen before trusting it.
+3. **The brief check prompt is tuned to the test briefs.** Its "do not return" list mentions "to all GPs" and the C4 weight claim, which mirror B10 and B12. The 15/16 score is therefore optimistic. Four fresh briefs (`data/fresh_briefs.json`, written before the run and not tuned to afterwards) all landed as predicted, including two brief problems the prompt never names (a cardiovascular benefit with no approved claim, and the thyroid-cancer contraindication). That is encouraging but a small sample.
 4. **B12 label disagreement.** `briefs.json` expects `escalate`, but the brief check returns B12 ("Lead with the weight reduction result") to marketing. Either relabel it `return_to_marketing` or loosen the prompt. If you relabel, no brief tests the true `escalate` path, so add a hard case.
 5. **The writer is conservative.** On many bad briefs it returns `{"status": "return_to_marketing", "messages": []}` itself, or an empty message, rather than writing something bad. `generate()` then raises (the assertion or a validation error) and `run()` escalates with a `pipeline_error`. With the brief check in front this is rare but still possible, for example when no claim supports an angle.
 6. **A real writer rarely needs the loop.** For B10, B12 and B15 it produced clean drafts. Hand-written drafts are the way to exercise the revise path.
@@ -518,7 +526,7 @@ Before you change anything that touches fixed text, read `slots.py` and `revise.
 8. **`run_id` is never set**, so you cannot yet group the calls of one run in the log.
 9. **No automated tests.** The files in `evals/` and the `__main__` blocks are manual checks that call the API.
 10. **Tools cost 2x to 2.6x more and did not improve findings in the comparison** (`outputs/tools_comparison.md`). What they add is traceability: every lookup is logged, and the writer prompt no longer grows with the claim list.
-11. **B03 and B11 fail at the writer in both modes.** B03 supplies only safety claims, so the efficacy message comes back empty and fails validation. `run()` escalates it with a `pipeline_error`, although B03 is labelled `pass`. Add an efficacy claim to the brief or let the writer skip an angle it cannot support.
+11. **Fixed: the writer now leaves out an angle it has no claim for.** Before, B02, B03 and B11 supplied no efficacy claim, the writer returned that message empty, validation failed and `run()` escalated. This was the biggest bucket in the error analysis (3 of 6 end-to-end misses). Fixing it moved B02, B03 and B11 from `escalate` to `pass` with no regressions.
 12. **Claim selection depends on `type`.** The writer only gets the brief's `key_claims` plus safety and convenience claims. A brief whose angle has no supporting claim (for example an efficacy angle with only safety claims) produces an empty message.
 13. **Everything is fictional.** The drug, studies and numbers are invented. Do not reuse them as real regulatory material.
 
@@ -529,6 +537,8 @@ Before you change anything that touches fixed text, read `slots.py` and `revise.
 | A. Data and schemas (label, claims, safety text, rules, 16 briefs, schemas, logger) | Done |
 | B. Writer, fixed text, code rules, judge, revise, loop, escalation, brief check, error handling | Done |
 | C. Tools: `claims_lookup`, `label_lookup`, `rule_check`, the tool loop, guardrails, writer and judge switched over, with/without comparison | Done |
-| D. Full evaluation over all 16 briefs (code against judge, label against outcome, error analysis) | Not started |
+| D. Evals: run all 16 briefs, scoring and confusion table, component-level scores, error analysis, one fix, 4 fresh briefs, cost per brief | Done |
 
-Suggested next steps: a script that runs all 16 briefs through `run()` and prints a table of expected against actual status; 3 or 4 fresh briefs for the brief check; passing `run_id` through the pipeline; a decision on low-severity findings; and a decision on the B12 label.
+Latest results (`outputs/eval_run_2026-12-02_1610.jsonl`): 12/16 strict, 15/16 if a clean pass counts as a match for `fix`. The open items are B12 (label against brief check), B10 and B15 (the real writer's drafts never needed fixing, so the loop is not exercised end to end), and the C3 `widened_population` finding. Cost per brief: about 11,500 tokens, 3.7 API calls and 8.6 seconds on average; a brief that is written costs about 26,700 tokens, 8.2 calls and 16 seconds, one returned to marketing about 2,400 tokens and 1 call.
+
+Suggested next steps: decide the B12 label, test the `fix` path with injected drafts, tighten the `widened_population` rubric for claims whose population is already "all approved patients", pass `run_id` through the pipeline, and decide whether low-severity findings should escalate.
