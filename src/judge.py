@@ -3,16 +3,16 @@ import json
 import time
 from pathlib import Path
 
-from anthropic import Anthropic
 from dotenv import load_dotenv
 
+from agent import call_with_tools
 from config import MODEL
 from generate import load
 from log import log_call
 from schemas import Brief, Finding, Message
+from tools import TOOLS
 
 load_dotenv()
-client = Anthropic()
 ROOT = Path(__file__).resolve().parent.parent
 
 
@@ -22,16 +22,19 @@ def judge(brief: Brief, message: Message, message_index: int = 0) -> list[Findin
                  for i, s in enumerate(message.sentences)]
     tpl = (ROOT / "prompts" / "compliance.md").read_text()
     prompt = (tpl.replace("{{claims_json}}", json.dumps(load("claims.json"), indent=2))
-                 .replace("{{label_json}}", json.dumps(load("label.json"), indent=2))
                  .replace("{{message_json}}", json.dumps(sentences, indent=2))
                  .replace("{{message_index}}", str(message_index)))
     start = time.time()
-    resp = client.messages.create(model=MODEL, max_tokens=4000,
-                                  messages=[{"role": "user", "content": prompt}])
-    text = "".join(b.text for b in resp.content if b.type == "text").strip()
+    # The judge fetches the label itself and screens each sentence with the word rules.
+    judge_tools = [t for t in TOOLS if t["name"] in ("label_lookup", "rule_check")]
+    out = call_with_tools("", prompt, judge_tools, brief_id=brief.id)
+    text = out["text"].strip()
     log_call("judge", brief_id=brief.id, model=MODEL, prompt=prompt, response=text,
-             input_tokens=resp.usage.input_tokens, output_tokens=resp.usage.output_tokens,
-             latency_s=round(time.time() - start, 2))
+             input_tokens=out["input_tokens"], output_tokens=out["output_tokens"],
+             latency_s=round(time.time() - start, 2), tool_rounds=out["rounds"],
+             tools_used=[c["name"] for c in out["tool_calls"]])
+    if out["stop_reason"] != "end_turn":
+        raise RuntimeError(f"judge did not finish: stop_reason={out['stop_reason']}")
     if "{" not in text:
         # The model sometimes adds commentary before its verdict, so accept it at the end.
         if text.lower().rstrip(". ").endswith("no changes needed"):

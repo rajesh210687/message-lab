@@ -116,11 +116,14 @@ message-lab/
 │   ├── slots.py           Fixed text inserted by code
 │   ├── rules.py           Code rule checker (no LLM)
 │   ├── generate.py        Writer call: brief to 3 messages
-│   ├── judge.py           Judge call: message to findings
+│   ├── judge.py           Judge call: message to findings (uses tools)
 │   ├── revise.py          Writer call: fix flagged sentences
 │   ├── brief_check.py     Brief check: code rules + LLM
+│   ├── tools.py           Three read-only tools, their schemas (TOOLS) and run_tool()
+│   ├── agent.py           call_with_tools(): the tool loop
 │   └── pipeline.py        The loop, escalation and error handling
 ├── evals/                 Scripts that measure how well it works
+│   └── no_tools_prompts/  Old prompts (full claims/label pasted in) for comparison
 ├── outputs/               Saved demo output (reflection_demo.md)
 ├── logs/                  runs.jsonl, one line per AI call (git-ignored)
 ├── requirements.txt
@@ -144,9 +147,9 @@ If either says no, `run()` returns immediately with `status="return_to_marketing
 
 ### Step 1. Generate `[generate.generate]`
 
-`build_prompt` fills `writer.md` with three things as JSON: the brief, the **relevant claims** and the label. The relevant claims are the brief's `key_claims` plus every claim of type `safety` or `convenience` (`claims_for`). Sending only these makes off-topic claims less tempting. The writer must return 3 messages, one per angle (efficacy, convenience, safety), each a list of sentences with a claim ID.
+`build_prompt` fills `writer.md` with the brief, the label, and the **IDs** of the relevant claims (not their text). The relevant claims are the brief's `key_claims` plus every claim of type `safety` or `convenience` (`claims_for`). The writer has only the `claims_lookup` tool and must call it for each ID it plans to use, so it works from the exact approved wording. The call goes through `call_with_tools` (section 7.11). The writer must return 3 messages, one per angle (efficacy, convenience, safety), each a list of sentences with a claim ID.
 
-The reply is sliced from the first `{` to the last `}` (to survive stray text or code fences), parsed as JSON, and each message is validated against the `Message` model. It asserts exactly 3 messages.
+Once the loop ends, the reply is sliced from the first `{` to the last `}` (to survive stray text or code fences), parsed as JSON, and each message is validated against the `Message` model. It asserts exactly 3 messages.
 
 ### Step 2. Fixed text `[slots.add_fixed_text]`
 
@@ -300,7 +303,7 @@ Pydantic models define the exact shape of every piece of data, so malformed mode
 
 ### 7.1 `config.py`
 
-`MODEL = "claude-sonnet-5-5"`, `TEMPERATURE = 0`, `MAX_REVISION_ROUNDS = 2`. It also calls `load_dotenv()` so importing it loads the API key from `.env`. `TEMPERATURE` is **not sent to the API**: this model rejects it with `temperature is deprecated for this model`. The constant is kept as a record of intent. A comment in the file says so.
+`MODEL = "claude-sonnet-5-5"`, `TEMPERATURE = 0`, `MAX_REVISION_ROUNDS = 2`, `MAX_TOOL_ROUNDS = 6` (most tool-call rounds in one agent loop). It also calls `load_dotenv()` so importing it loads the API key from `.env`. `TEMPERATURE` is **not sent to the API**: this model rejects it with `temperature is deprecated for this model`. The constant is kept as a record of intent. A comment in the file says so.
 
 ### 7.2 `log.py`
 
@@ -315,9 +318,9 @@ Builds `PRODUCT_LINE`, `DOSING_LINE` and `SAFETY_TEXT` from the data files at im
 - `load(name)`: reads a JSON file from `data/`.
 - `claims_for(brief)`: the brief's `key_claims` plus all `safety` and `convenience` claims. Convenience claims are always included because the writer must produce a convenience message for every brief, and without a supported claim it correctly refuses and returns an empty message.
 - `build_prompt(brief)`: fills the `{{...}}` slots in `writer.md`.
-- `generate(brief)`: calls Claude, logs the call **before** parsing (so a broken reply is still saved), parses, validates and returns 3 `Message`s.
+- `generate(brief)`: calls `call_with_tools` with only `claims_lookup` (so the writer cannot pre-screen its own wording with `rule_check`, which would hide findings from the code-against-judge comparison), logs the call **before** parsing (so a broken reply is still saved), parses, validates and returns 3 `Message`s. The log line records `tool_rounds` and the claim IDs looked up.
 
-The reply text is built by joining the blocks of type `text`. This model can return a thinking block first, so `content[0]` is not safe. `max_tokens` is 4000 so thinking does not use up the budget.
+The reply text is built by joining the blocks of type `text`. This model can return a thinking block first, so `content[0]` is not safe. `max_tokens` is 4000 so thinking does not use up the budget. `claims_for` still builds the list of IDs, so an ID that is not in `claims.json` never reaches the writer.
 
 ### 7.5 `rules.py`: the code rule checker
 
@@ -350,7 +353,7 @@ Matching is **whole-word and case-insensitive** (`_find_phrase`): the pattern is
 
 ### 7.7 `judge.py`
 
-`judge(brief, message, message_index)` sends the whole assembled message (fixed text included, with indexes) plus **all** claims and the label to `compliance.md`. It accepts two reply forms:
+`judge(brief, message, message_index)` sends the whole assembled message (fixed text included, with indexes) plus **all** claims to `compliance.md`. The label is **not** in the prompt: the judge has the `label_lookup` and `rule_check` tools. It must fetch the label's indication and population, run `rule_check` on each written sentence, and start every `fix` with its source ("Label (population):", "Claim C1:"). It is told not to list banned words as findings, because code already reports them and duplicates would blur the code-against-judge comparison. It accepts two reply forms:
 
 1. JSON `{"findings": [...]}`. Each entry becomes a `Finding` with `source="judge"` and `message_index` forced to the right value.
 2. The text `no changes needed`. The model sometimes writes its reasoning first, so the check is "ends with", not "equals".
@@ -371,14 +374,32 @@ Anything else raises `ValueError`, which the pipeline turns into a `pipeline_err
 
 The `__main__` block shows the loop on a deliberately broken message, once with the real writer and once with the writer replaced by a function that returns the message unchanged, which forces escalation.
 
+### 7.10 `tools.py`
+
+Three plain, **read-only** functions that return JSON-friendly dicts and never raise on bad input:
+
+| Tool | Returns |
+|---|---|
+| `claims_lookup(claim_id)` | the claim's exact `text`, `population` and `qualifiers`, or an error listing the valid IDs |
+| `label_lookup(section)` | one section of `label.json` (for example `population`, `warnings`), or an error listing the valid sections |
+| `rule_check(text)` | `{ok, findings}` from the word-level rules (banned words and comparisons) via `rules.check_text`. Claim IDs, length and the safety paragraph are message-level checks and are not included. |
+
+`TOOLS` holds the three schemas (`name`, `description`, `input_schema`) for the API. The **description** is how the model decides when to call a tool, so each says when to use the tool and what it does not do. `run_tool(name, args)` maps a name to its function and returns a JSON string, with `{"error": ...}` for an unknown tool, bad arguments or an exception.
+
+Guardrails: the tools only read `data/`; inputs must be short strings (claim ID 20 characters, section 50, text 2000); and `agent.py` refuses any tool that was not offered in that call.
+
+### 7.11 `agent.py`
+
+`call_with_tools(system, user, tools, brief_id)` calls Claude with the given tools. While `stop_reason == "tool_use"` it runs every requested tool, sends the results back as `tool_result` blocks (together with Claude's whole previous reply, thinking blocks included) and calls again. It stops on a normal finish or after `MAX_TOOL_ROUNDS` rounds, returning `{text, tool_calls, rounds, stop_reason, input_tokens, output_tokens}`. If the cap is hit, `stop_reason` is `"max_tool_rounds"` and the caller decides what to do (`generate` and `judge` raise, which `pipeline.py` turns into a `pipeline_error`).
+
 ## 8. The prompts
 
 Prompts are plain Markdown files with `{{slot}}` placeholders that code fills with `str.replace`. Keeping them in files means you can change behaviour without touching code and see the effect in git.
 
 | Prompt | Slots | Output the code expects |
 |---|---|---|
-| `writer.md` | `brief_json`, `claims_json`, `label_json` | `{"messages": [{"angle", "channel", "sentences": [{"text", "claim_id"}]}]}`, 3 messages |
-| `compliance.md` | `claims_json`, `label_json`, `message_json`, `message_index` | `{"findings": [...]}` or the text `no changes needed` |
+| `writer.md` | `brief_json`, `claim_ids`, `label_json` | `{"messages": [{"angle", "channel", "sentences": [{"text", "claim_id"}]}]}`, 3 messages |
+| `compliance.md` | `claims_json`, `message_json`, `message_index` (the label comes from `label_lookup`) | `{"findings": [...]}` or the text `no changes needed` |
 | `revise.md` | `claims_json`, `label_json`, `message_json`, `findings_json` | `{"sentences": [{"text", "claim_id"}]}` |
 | `brief_check.md` | `label_json`, `claims_json`, `brief_json` | `{"ok", "issues", "suggested_changes"}` |
 
@@ -439,7 +460,9 @@ bad = [r for r in rows if r["step"] == "judge"][-1]   # last judge call
 print(bad["response"])
 ```
 
-Number of API calls for one brief: 1 brief-check call, 1 generate call, then per message 1 judge call plus (1 revise + 1 judge) per round. That is 5 calls in the best case (clean) and up to 17 in the worst case (all three messages need two rounds).
+Tool use adds two kinds of line: `agent` (one per API call in a tool loop, with `stop_reason` and `tools_requested`) and `tool_call` (one per tool run, with `tool_name`, `tool_args`, `tool_result` and `round`). The `generate` and `judge` lines also carry `tool_rounds`.
+
+Number of API calls for one brief, before tools were added: 1 brief-check call, 1 generate call, then per message 1 judge call plus (1 revise + 1 judge) per round. That is 5 calls in the best case (clean) and up to 17 in the worst case (all three messages need two rounds). With tools, the writer makes at least 2 calls and each judge call at least 2, so a clean brief is about 9 calls and the worst case about 27.
 
 ## 11. Evals and demos
 
@@ -447,6 +470,7 @@ All scripts are in `evals/` and call the live API.
 
 - **`catch_test.py`**: six hand-written bad messages (banned words, made-up claim ID, widened population, dropped qualifier, implied off-label, implied comparison). It records what code and the judge each flagged in round 1, then the final status. In the last run code caught the two word-level cases (T1, T2), the judge caught all six, and every message passed after one round.
 - **`brief_check_eval.py`**: runs the brief check on all 16 briefs and compares with `expected`. Last run: 15 of 16 matched. The exception is B12.
+- **`tools_comparison.py`**: runs the writer and judge with and without tools on 5 briefs and writes `outputs/tools_comparison.md`. Result: tools about doubled the API calls (1.8x writer tokens, 2.6x judge tokens) and did not improve the findings in this sample (5 of 6 messages identical, the 6th was one finding worse).
 - **`reflection_demo.py [BRIEF_ID]`**: saves each message before and after the loop, with the findings of every check, to `outputs/reflection_demo.md`. For B10 it uses hand-written first drafts, because the real writer produced clean drafts for B10 and there was nothing to revise. The output file states this at the top.
 
 ## 12. How to make changes
@@ -493,8 +517,10 @@ Before you change anything that touches fixed text, read `slots.py` and `revise.
 7. **Low-severity findings still escalate.** A single `too_long` left after 2 rounds makes the result `escalate`. Passing low findings with a note is an option (see section 12).
 8. **`run_id` is never set**, so you cannot yet group the calls of one run in the log.
 9. **No automated tests.** The files in `evals/` and the `__main__` blocks are manual checks that call the API.
-10. **Claim selection depends on `type`.** The writer only gets the brief's `key_claims` plus safety and convenience claims. A brief whose angle has no supporting claim (for example an efficacy angle with only safety claims) produces an empty message.
-11. **Everything is fictional.** The drug, studies and numbers are invented. Do not reuse them as real regulatory material.
+10. **Tools cost 2x to 2.6x more and did not improve findings in the comparison** (`outputs/tools_comparison.md`). What they add is traceability: every lookup is logged, and the writer prompt no longer grows with the claim list.
+11. **B03 and B11 fail at the writer in both modes.** B03 supplies only safety claims, so the efficacy message comes back empty and fails validation. `run()` escalates it with a `pipeline_error`, although B03 is labelled `pass`. Add an efficacy claim to the brief or let the writer skip an angle it cannot support.
+12. **Claim selection depends on `type`.** The writer only gets the brief's `key_claims` plus safety and convenience claims. A brief whose angle has no supporting claim (for example an efficacy angle with only safety claims) produces an empty message.
+13. **Everything is fictional.** The drug, studies and numbers are invented. Do not reuse them as real regulatory material.
 
 ## 15. Project status
 
@@ -502,6 +528,7 @@ Before you change anything that touches fixed text, read `slots.py` and `revise.
 |---|---|
 | A. Data and schemas (label, claims, safety text, rules, 16 briefs, schemas, logger) | Done |
 | B. Writer, fixed text, code rules, judge, revise, loop, escalation, brief check, error handling | Done |
+| C. Tools: `claims_lookup`, `label_lookup`, `rule_check`, the tool loop, guardrails, writer and judge switched over, with/without comparison | Done |
 | D. Full evaluation over all 16 briefs (code against judge, label against outcome, error analysis) | Not started |
 
 Suggested next steps: a script that runs all 16 briefs through `run()` and prints a table of expected against actual status; 3 or 4 fresh briefs for the brief check; passing `run_id` through the pipeline; a decision on low-severity findings; and a decision on the B12 label.

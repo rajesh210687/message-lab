@@ -9,3 +9,4 @@ MODEL = "claude-sonnet-5-5"
 # Kept so the intended setting is recorded; use it again if the model changes.
 TEMPERATURE = 0
 MAX_REVISION_ROUNDS = 2
+MAX_TOOL_ROUNDS = 6   # most rounds of tool calls in one agent loop

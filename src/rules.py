@@ -16,6 +16,19 @@ def _find_phrase(phrase: str, text: str) -> bool:
     return re.search(rf"(?<!\w){re.escape(phrase)}(?!\w)", text, re.IGNORECASE) is not None
 
 
+def check_text(text: str) -> list[tuple[str, str]]:
+    """Word-level checks on a piece of text. Returns (rule, fix) pairs."""
+    found = []
+    for word in RULES["banned_words"]:
+        if _find_phrase(word, text):
+            found.append(("banned_word", f"Remove '{word}'."))
+    for phrase in RULES["banned_comparisons"]:
+        if _find_phrase(phrase, text):
+            found.append(("banned_comparison",
+                          f"Remove '{phrase}'. There is no head-to-head study."))
+    return found
+
+
 def check_message(message: Message, message_index: int = 0) -> list[Finding]:
     findings = []
 
@@ -34,13 +47,8 @@ def check_message(message: Message, message_index: int = 0) -> list[Finding]:
         elif s.claim_id not in CLAIM_IDS:
             add("unknown_claim_id", i, loc,
                 f"{s.claim_id} is not an approved claim. Use an ID from the approved list.")
-        for word in RULES["banned_words"]:
-            if _find_phrase(word, s.text):
-                add("banned_word", i, loc, f"Remove '{word}'.")
-        for phrase in RULES["banned_comparisons"]:
-            if _find_phrase(phrase, s.text):
-                add("banned_comparison", i, loc,
-                    f"Remove '{phrase}'. There is no head-to-head study.")
+        for rule, fix in check_text(s.text):
+            add(rule, i, loc, fix)
 
     if all(s.text in FIXED_TEXTS for s in message.sentences):
         add("no_content", -1, "whole message",
