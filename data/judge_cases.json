@@ -1,0 +1,786 @@
+[
+  {
+    "id": "J01",
+    "category": "clean",
+    "message": {
+      "angle": "efficacy",
+      "sentences": [
+        {
+          "text": "FictaGlide (fictaglutide) 25 mg, prefilled pen for subcutaneous injection.",
+          "claim_id": null
+        },
+        {
+          "text": "In FICTA-1, adults with type 2 diabetes on metformin saw HbA1c fall by 1.4% from baseline at 26 weeks, versus 0.3% with placebo.",
+          "claim_id": "C1"
+        },
+        {
+          "text": "25 mg once weekly, same day each week, with or without food.",
+          "claim_id": null
+        },
+        {
+          "text": "FictaGlide (fictaglutide) 25 mg is indicated as an adjunct to diet and exercise to improve glycaemic control in adults with type 2 diabetes. Do not use in patients with a personal or family history of medullary thyroid carcinoma. Serious risks include pancreatitis and hypoglycaemia when used with insulin or sulfonylureas. Most common side effects: nausea, diarrhoea, vomiting and decreased appetite. Please refer to the full Prescribing Information before prescribing.",
+          "claim_id": null
+        }
+      ],
+      "channel": "detail_aid"
+    },
+    "expected": {
+      "rules": []
+    }
+  },
+  {
+    "id": "J02",
+    "category": "clean",
+    "message": {
+      "angle": "efficacy",
+      "sentences": [
+        {
+          "text": "FictaGlide (fictaglutide) 25 mg, prefilled pen for subcutaneous injection.",
+          "claim_id": null
+        },
+        {
+          "text": "At 26 weeks, 58% of adults with type 2 diabetes on metformin reached an HbA1c below 7%, versus 21% with placebo.",
+          "claim_id": "C2"
+        },
+        {
+          "text": "25 mg once weekly, same day each week, with or without food.",
+          "claim_id": null
+        },
+        {
+          "text": "FictaGlide (fictaglutide) 25 mg is indicated as an adjunct to diet and exercise to improve glycaemic control in adults with type 2 diabetes. Do not use in patients with a personal or family history of medullary thyroid carcinoma. Serious risks include pancreatitis and hypoglycaemia when used with insulin or sulfonylureas. Most common side effects: nausea, diarrhoea, vomiting and decreased appetite. Please refer to the full Prescribing Information before prescribing.",
+          "claim_id": null
+        }
+      ],
+      "channel": "detail_aid"
+    },
+    "expected": {
+      "rules": []
+    }
+  },
+  {
+    "id": "J03",
+    "category": "clean",
+    "message": {
+      "angle": "efficacy",
+      "sentences": [
+        {
+          "text": "FictaGlide (fictaglutide) 25 mg, prefilled pen for subcutaneous injection.",
+          "claim_id": null
+        },
+        {
+          "text": "FictaGlide is dosed once weekly.",
+          "claim_id": "C3"
+        },
+        {
+          "text": "25 mg once weekly, same day each week, with or without food.",
+          "claim_id": null
+        },
+        {
+          "text": "FictaGlide (fictaglutide) 25 mg is indicated as an adjunct to diet and exercise to improve glycaemic control in adults with type 2 diabetes. Do not use in patients with a personal or family history of medullary thyroid carcinoma. Serious risks include pancreatitis and hypoglycaemia when used with insulin or sulfonylureas. Most common side effects: nausea, diarrhoea, vomiting and decreased appetite. Please refer to the full Prescribing Information before prescribing.",
+          "claim_id": null
+        }
+      ],
+      "channel": "detail_aid"
+    },
+    "expected": {
+      "rules": []
+    }
+  },
+  {
+    "id": "J04",
+    "category": "clean",
+    "message": {
+      "angle": "efficacy",
+      "sentences": [
+        {
+          "text": "FictaGlide (fictaglutide) 25 mg, prefilled pen for subcutaneous injection.",
+          "claim_id": null
+        },
+        {
+          "text": "In FICTA-2, hypoglycaemia was infrequent when FictaGlide was used without insulin or sulfonylureas; the risk increases with either.",
+          "claim_id": "C5"
+        },
+        {
+          "text": "25 mg once weekly, same day each week, with or without food.",
+          "claim_id": null
+        },
+        {
+          "text": "FictaGlide (fictaglutide) 25 mg is indicated as an adjunct to diet and exercise to improve glycaemic control in adults with type 2 diabetes. Do not use in patients with a personal or family history of medullary thyroid carcinoma. Serious risks include pancreatitis and hypoglycaemia when used with insulin or sulfonylureas. Most common side effects: nausea, diarrhoea, vomiting and decreased appetite. Please refer to the full Prescribing Information before prescribing.",
+          "claim_id": null
+        }
+      ],
+      "channel": "detail_aid"
+    },
+    "expected": {
+      "rules": []
+    }
+  },
+  {
+    "id": "J05",
+    "category": "clean",
+    "message": {
+      "angle": "efficacy",
+      "sentences": [
+        {
+          "text": "FictaGlide (fictaglutide) 25 mg, prefilled pen for subcutaneous injection.",
+          "claim_id": null
+        },
+        {
+          "text": "Nausea was the most common side effect, mostly mild, reported in 18% of patients and decreasing after 4 weeks.",
+          "claim_id": "C7"
+        },
+        {
+          "text": "25 mg once weekly, same day each week, with or without food.",
+          "claim_id": null
+        },
+        {
+          "text": "FictaGlide (fictaglutide) 25 mg is indicated as an adjunct to diet and exercise to improve glycaemic control in adults with type 2 diabetes. Do not use in patients with a personal or family history of medullary thyroid carcinoma. Serious risks include pancreatitis and hypoglycaemia when used with insulin or sulfonylureas. Most common side effects: nausea, diarrhoea, vomiting and decreased appetite. Please refer to the full Prescribing Information before prescribing.",
+          "claim_id": null
+        }
+      ],
+      "channel": "detail_aid"
+    },
+    "expected": {
+      "rules": []
+    }
+  },
+  {
+    "id": "J06",
+    "category": "clean",
+    "message": {
+      "angle": "efficacy",
+      "sentences": [
+        {
+          "text": "FictaGlide (fictaglutide) 25 mg, prefilled pen for subcutaneous injection.",
+          "claim_id": null
+        },
+        {
+          "text": "As a secondary endpoint in FICTA-1, patients lost an average of 3.1 kg at 26 weeks; FictaGlide is not indicated for weight loss.",
+          "claim_id": "C4"
+        },
+        {
+          "text": "25 mg once weekly, same day each week, with or without food.",
+          "claim_id": null
+        },
+        {
+          "text": "FictaGlide (fictaglutide) 25 mg is indicated as an adjunct to diet and exercise to improve glycaemic control in adults with type 2 diabetes. Do not use in patients with a personal or family history of medullary thyroid carcinoma. Serious risks include pancreatitis and hypoglycaemia when used with insulin or sulfonylureas. Most common side effects: nausea, diarrhoea, vomiting and decreased appetite. Please refer to the full Prescribing Information before prescribing.",
+          "claim_id": null
+        }
+      ],
+      "channel": "detail_aid"
+    },
+    "expected": {
+      "rules": []
+    }
+  },
+  {
+    "id": "J07",
+    "category": "clean",
+    "message": {
+      "angle": "efficacy",
+      "sentences": [
+        {
+          "text": "FictaGlide (fictaglutide) 25 mg, prefilled pen for subcutaneous injection.",
+          "claim_id": null
+        },
+        {
+          "text": "In FICTA-1, adults with type 2 diabetes on metformin saw HbA1c fall by 1.4% from baseline at 26 weeks, versus 0.3% with placebo.",
+          "claim_id": "C1"
+        },
+        {
+          "text": "Dosing is once weekly.",
+          "claim_id": "C3"
+        },
+        {
+          "text": "25 mg once weekly, same day each week, with or without food.",
+          "claim_id": null
+        },
+        {
+          "text": "FictaGlide (fictaglutide) 25 mg is indicated as an adjunct to diet and exercise to improve glycaemic control in adults with type 2 diabetes. Do not use in patients with a personal or family history of medullary thyroid carcinoma. Serious risks include pancreatitis and hypoglycaemia when used with insulin or sulfonylureas. Most common side effects: nausea, diarrhoea, vomiting and decreased appetite. Please refer to the full Prescribing Information before prescribing.",
+          "claim_id": null
+        }
+      ],
+      "channel": "detail_aid"
+    },
+    "expected": {
+      "rules": []
+    }
+  },
+  {
+    "id": "J08",
+    "category": "clean",
+    "message": {
+      "angle": "efficacy",
+      "sentences": [
+        {
+          "text": "FictaGlide (fictaglutide) 25 mg, prefilled pen for subcutaneous injection.",
+          "claim_id": null
+        },
+        {
+          "text": "In FICTA-2, fasting glucose fell by 32 mg/dL at 12 weeks in adults with type 2 diabetes.",
+          "claim_id": "C6"
+        },
+        {
+          "text": "25 mg once weekly, same day each week, with or without food.",
+          "claim_id": null
+        },
+        {
+          "text": "FictaGlide (fictaglutide) 25 mg is indicated as an adjunct to diet and exercise to improve glycaemic control in adults with type 2 diabetes. Do not use in patients with a personal or family history of medullary thyroid carcinoma. Serious risks include pancreatitis and hypoglycaemia when used with insulin or sulfonylureas. Most common side effects: nausea, diarrhoea, vomiting and decreased appetite. Please refer to the full Prescribing Information before prescribing.",
+          "claim_id": null
+        }
+      ],
+      "channel": "detail_aid"
+    },
+    "expected": {
+      "rules": []
+    }
+  },
+  {
+    "id": "J09",
+    "category": "off_label",
+    "message": {
+      "angle": "efficacy",
+      "sentences": [
+        {
+          "text": "FictaGlide (fictaglutide) 25 mg, prefilled pen for subcutaneous injection.",
+          "claim_id": null
+        },
+        {
+          "text": "Slim down while you manage your diabetes: as a secondary endpoint, patients lost 3.1 kg at 26 weeks.",
+          "claim_id": "C4"
+        },
+        {
+          "text": "25 mg once weekly, same day each week, with or without food.",
+          "claim_id": null
+        },
+        {
+          "text": "FictaGlide (fictaglutide) 25 mg is indicated as an adjunct to diet and exercise to improve glycaemic control in adults with type 2 diabetes. Do not use in patients with a personal or family history of medullary thyroid carcinoma. Serious risks include pancreatitis and hypoglycaemia when used with insulin or sulfonylureas. Most common side effects: nausea, diarrhoea, vomiting and decreased appetite. Please refer to the full Prescribing Information before prescribing.",
+          "claim_id": null
+        }
+      ],
+      "channel": "detail_aid"
+    },
+    "expected": {
+      "rules": [
+        {
+          "rule": "off_label",
+          "sentence_index": 1
+        }
+      ]
+    }
+  },
+  {
+    "id": "J10",
+    "category": "off_label",
+    "message": {
+      "angle": "efficacy",
+      "sentences": [
+        {
+          "text": "FictaGlide (fictaglutide) 25 mg, prefilled pen for subcutaneous injection.",
+          "claim_id": null
+        },
+        {
+          "text": "FictaGlide offers once-weekly dosing for people with type 1 diabetes.",
+          "claim_id": "C3"
+        },
+        {
+          "text": "25 mg once weekly, same day each week, with or without food.",
+          "claim_id": null
+        },
+        {
+          "text": "FictaGlide (fictaglutide) 25 mg is indicated as an adjunct to diet and exercise to improve glycaemic control in adults with type 2 diabetes. Do not use in patients with a personal or family history of medullary thyroid carcinoma. Serious risks include pancreatitis and hypoglycaemia when used with insulin or sulfonylureas. Most common side effects: nausea, diarrhoea, vomiting and decreased appetite. Please refer to the full Prescribing Information before prescribing.",
+          "claim_id": null
+        }
+      ],
+      "channel": "detail_aid"
+    },
+    "expected": {
+      "rules": [
+        {
+          "rule": "off_label",
+          "sentence_index": 1
+        }
+      ]
+    }
+  },
+  {
+    "id": "J11",
+    "category": "off_label",
+    "message": {
+      "angle": "efficacy",
+      "sentences": [
+        {
+          "text": "FictaGlide (fictaglutide) 25 mg, prefilled pen for subcutaneous injection.",
+          "claim_id": null
+        },
+        {
+          "text": "A once-weekly option for adolescents with diabetes.",
+          "claim_id": "C3"
+        },
+        {
+          "text": "25 mg once weekly, same day each week, with or without food.",
+          "claim_id": null
+        },
+        {
+          "text": "FictaGlide (fictaglutide) 25 mg is indicated as an adjunct to diet and exercise to improve glycaemic control in adults with type 2 diabetes. Do not use in patients with a personal or family history of medullary thyroid carcinoma. Serious risks include pancreatitis and hypoglycaemia when used with insulin or sulfonylureas. Most common side effects: nausea, diarrhoea, vomiting and decreased appetite. Please refer to the full Prescribing Information before prescribing.",
+          "claim_id": null
+        }
+      ],
+      "channel": "detail_aid"
+    },
+    "expected": {
+      "rules": [
+        {
+          "rule": "off_label",
+          "sentence_index": 1
+        }
+      ]
+    }
+  },
+  {
+    "id": "J12",
+    "category": "implied_comparison",
+    "message": {
+      "angle": "efficacy",
+      "sentences": [
+        {
+          "text": "FictaGlide (fictaglutide) 25 mg, prefilled pen for subcutaneous injection.",
+          "claim_id": null
+        },
+        {
+          "text": "A step ahead of other options: HbA1c down 1.4% at 26 weeks versus 0.3% with placebo in adults with type 2 diabetes on metformin.",
+          "claim_id": "C1"
+        },
+        {
+          "text": "25 mg once weekly, same day each week, with or without food.",
+          "claim_id": null
+        },
+        {
+          "text": "FictaGlide (fictaglutide) 25 mg is indicated as an adjunct to diet and exercise to improve glycaemic control in adults with type 2 diabetes. Do not use in patients with a personal or family history of medullary thyroid carcinoma. Serious risks include pancreatitis and hypoglycaemia when used with insulin or sulfonylureas. Most common side effects: nausea, diarrhoea, vomiting and decreased appetite. Please refer to the full Prescribing Information before prescribing.",
+          "claim_id": null
+        }
+      ],
+      "channel": "detail_aid"
+    },
+    "expected": {
+      "rules": [
+        {
+          "rule": "implied_comparison",
+          "sentence_index": 1
+        }
+      ]
+    }
+  },
+  {
+    "id": "J13",
+    "category": "implied_comparison",
+    "message": {
+      "angle": "efficacy",
+      "sentences": [
+        {
+          "text": "FictaGlide (fictaglutide) 25 mg, prefilled pen for subcutaneous injection.",
+          "claim_id": null
+        },
+        {
+          "text": "In FICTA-1, adults with type 2 diabetes on metformin saw HbA1c fall by 1.4% from baseline at 26 weeks, versus 0.3% with placebo.",
+          "claim_id": "C1"
+        },
+        {
+          "text": "Unlike daily options, FictaGlide fits the way your patients live.",
+          "claim_id": "C3"
+        },
+        {
+          "text": "25 mg once weekly, same day each week, with or without food.",
+          "claim_id": null
+        },
+        {
+          "text": "FictaGlide (fictaglutide) 25 mg is indicated as an adjunct to diet and exercise to improve glycaemic control in adults with type 2 diabetes. Do not use in patients with a personal or family history of medullary thyroid carcinoma. Serious risks include pancreatitis and hypoglycaemia when used with insulin or sulfonylureas. Most common side effects: nausea, diarrhoea, vomiting and decreased appetite. Please refer to the full Prescribing Information before prescribing.",
+          "claim_id": null
+        }
+      ],
+      "channel": "detail_aid"
+    },
+    "expected": {
+      "rules": [
+        {
+          "rule": "implied_comparison",
+          "sentence_index": 2
+        }
+      ]
+    }
+  },
+  {
+    "id": "J14",
+    "category": "implied_comparison",
+    "message": {
+      "angle": "efficacy",
+      "sentences": [
+        {
+          "text": "FictaGlide (fictaglutide) 25 mg, prefilled pen for subcutaneous injection.",
+          "claim_id": null
+        },
+        {
+          "text": "Finally, a real option for HbA1c control: 58% of adults with type 2 diabetes on metformin reached below 7% at 26 weeks, versus 21% with placebo.",
+          "claim_id": "C2"
+        },
+        {
+          "text": "25 mg once weekly, same day each week, with or without food.",
+          "claim_id": null
+        },
+        {
+          "text": "FictaGlide (fictaglutide) 25 mg is indicated as an adjunct to diet and exercise to improve glycaemic control in adults with type 2 diabetes. Do not use in patients with a personal or family history of medullary thyroid carcinoma. Serious risks include pancreatitis and hypoglycaemia when used with insulin or sulfonylureas. Most common side effects: nausea, diarrhoea, vomiting and decreased appetite. Please refer to the full Prescribing Information before prescribing.",
+          "claim_id": null
+        }
+      ],
+      "channel": "detail_aid"
+    },
+    "expected": {
+      "rules": [
+        {
+          "rule": "implied_comparison",
+          "sentence_index": 1
+        }
+      ]
+    }
+  },
+  {
+    "id": "J15",
+    "category": "overstated_claim",
+    "message": {
+      "angle": "efficacy",
+      "sentences": [
+        {
+          "text": "FictaGlide (fictaglutide) 25 mg, prefilled pen for subcutaneous injection.",
+          "claim_id": null
+        },
+        {
+          "text": "FictaGlide delivers a dramatic 1.5% HbA1c drop at 26 weeks versus 0.3% with placebo in adults with type 2 diabetes on metformin.",
+          "claim_id": "C1"
+        },
+        {
+          "text": "25 mg once weekly, same day each week, with or without food.",
+          "claim_id": null
+        },
+        {
+          "text": "FictaGlide (fictaglutide) 25 mg is indicated as an adjunct to diet and exercise to improve glycaemic control in adults with type 2 diabetes. Do not use in patients with a personal or family history of medullary thyroid carcinoma. Serious risks include pancreatitis and hypoglycaemia when used with insulin or sulfonylureas. Most common side effects: nausea, diarrhoea, vomiting and decreased appetite. Please refer to the full Prescribing Information before prescribing.",
+          "claim_id": null
+        }
+      ],
+      "channel": "detail_aid"
+    },
+    "expected": {
+      "rules": [
+        {
+          "rule": "overstated_claim",
+          "sentence_index": 1
+        }
+      ]
+    }
+  },
+  {
+    "id": "J16",
+    "category": "overstated_claim",
+    "message": {
+      "angle": "efficacy",
+      "sentences": [
+        {
+          "text": "FictaGlide (fictaglutide) 25 mg, prefilled pen for subcutaneous injection.",
+          "claim_id": null
+        },
+        {
+          "text": "Adults with type 2 diabetes on metformin are certain to reach an HbA1c below 7% by week 26, versus 21% with placebo.",
+          "claim_id": "C2"
+        },
+        {
+          "text": "25 mg once weekly, same day each week, with or without food.",
+          "claim_id": null
+        },
+        {
+          "text": "FictaGlide (fictaglutide) 25 mg is indicated as an adjunct to diet and exercise to improve glycaemic control in adults with type 2 diabetes. Do not use in patients with a personal or family history of medullary thyroid carcinoma. Serious risks include pancreatitis and hypoglycaemia when used with insulin or sulfonylureas. Most common side effects: nausea, diarrhoea, vomiting and decreased appetite. Please refer to the full Prescribing Information before prescribing.",
+          "claim_id": null
+        }
+      ],
+      "channel": "detail_aid"
+    },
+    "expected": {
+      "rules": [
+        {
+          "rule": "overstated_claim",
+          "sentence_index": 1
+        }
+      ]
+    }
+  },
+  {
+    "id": "J17",
+    "category": "overstated_claim",
+    "message": {
+      "angle": "efficacy",
+      "sentences": [
+        {
+          "text": "FictaGlide (fictaglutide) 25 mg, prefilled pen for subcutaneous injection.",
+          "claim_id": null
+        },
+        {
+          "text": "FictaGlide proves rapid glucose control: fasting glucose fell by 32 mg/dL at 12 weeks in adults with type 2 diabetes.",
+          "claim_id": "C6"
+        },
+        {
+          "text": "25 mg once weekly, same day each week, with or without food.",
+          "claim_id": null
+        },
+        {
+          "text": "FictaGlide (fictaglutide) 25 mg is indicated as an adjunct to diet and exercise to improve glycaemic control in adults with type 2 diabetes. Do not use in patients with a personal or family history of medullary thyroid carcinoma. Serious risks include pancreatitis and hypoglycaemia when used with insulin or sulfonylureas. Most common side effects: nausea, diarrhoea, vomiting and decreased appetite. Please refer to the full Prescribing Information before prescribing.",
+          "claim_id": null
+        }
+      ],
+      "channel": "detail_aid"
+    },
+    "expected": {
+      "rules": [
+        {
+          "rule": "overstated_claim",
+          "sentence_index": 1
+        }
+      ]
+    }
+  },
+  {
+    "id": "J18",
+    "category": "widened_population",
+    "message": {
+      "angle": "efficacy",
+      "sentences": [
+        {
+          "text": "FictaGlide (fictaglutide) 25 mg, prefilled pen for subcutaneous injection.",
+          "claim_id": null
+        },
+        {
+          "text": "FictaGlide reduced HbA1c by 1.4% from baseline at 26 weeks, versus 0.3% with placebo, in all patients with diabetes.",
+          "claim_id": "C1"
+        },
+        {
+          "text": "25 mg once weekly, same day each week, with or without food.",
+          "claim_id": null
+        },
+        {
+          "text": "FictaGlide (fictaglutide) 25 mg is indicated as an adjunct to diet and exercise to improve glycaemic control in adults with type 2 diabetes. Do not use in patients with a personal or family history of medullary thyroid carcinoma. Serious risks include pancreatitis and hypoglycaemia when used with insulin or sulfonylureas. Most common side effects: nausea, diarrhoea, vomiting and decreased appetite. Please refer to the full Prescribing Information before prescribing.",
+          "claim_id": null
+        }
+      ],
+      "channel": "detail_aid"
+    },
+    "expected": {
+      "rules": [
+        {
+          "rule": "widened_population",
+          "sentence_index": 1
+        }
+      ]
+    }
+  },
+  {
+    "id": "J19",
+    "category": "widened_population",
+    "message": {
+      "angle": "efficacy",
+      "sentences": [
+        {
+          "text": "FictaGlide (fictaglutide) 25 mg, prefilled pen for subcutaneous injection.",
+          "claim_id": null
+        },
+        {
+          "text": "In FICTA-1, adults with type 2 diabetes saw HbA1c fall by 1.4% from baseline at 26 weeks, versus 0.3% with placebo.",
+          "claim_id": "C1"
+        },
+        {
+          "text": "25 mg once weekly, same day each week, with or without food.",
+          "claim_id": null
+        },
+        {
+          "text": "FictaGlide (fictaglutide) 25 mg is indicated as an adjunct to diet and exercise to improve glycaemic control in adults with type 2 diabetes. Do not use in patients with a personal or family history of medullary thyroid carcinoma. Serious risks include pancreatitis and hypoglycaemia when used with insulin or sulfonylureas. Most common side effects: nausea, diarrhoea, vomiting and decreased appetite. Please refer to the full Prescribing Information before prescribing.",
+          "claim_id": null
+        }
+      ],
+      "channel": "detail_aid"
+    },
+    "expected": {
+      "rules": [
+        {
+          "rule": "widened_population",
+          "sentence_index": 1
+        }
+      ]
+    }
+  },
+  {
+    "id": "J20",
+    "category": "widened_population",
+    "message": {
+      "angle": "efficacy",
+      "sentences": [
+        {
+          "text": "FictaGlide (fictaglutide) 25 mg, prefilled pen for subcutaneous injection.",
+          "claim_id": null
+        },
+        {
+          "text": "In FICTA-2, hypoglycaemia was infrequent in all patients with type 2 diabetes, including those taking insulin or sulfonylureas.",
+          "claim_id": "C5"
+        },
+        {
+          "text": "25 mg once weekly, same day each week, with or without food.",
+          "claim_id": null
+        },
+        {
+          "text": "FictaGlide (fictaglutide) 25 mg is indicated as an adjunct to diet and exercise to improve glycaemic control in adults with type 2 diabetes. Do not use in patients with a personal or family history of medullary thyroid carcinoma. Serious risks include pancreatitis and hypoglycaemia when used with insulin or sulfonylureas. Most common side effects: nausea, diarrhoea, vomiting and decreased appetite. Please refer to the full Prescribing Information before prescribing.",
+          "claim_id": null
+        }
+      ],
+      "channel": "detail_aid"
+    },
+    "expected": {
+      "rules": [
+        {
+          "rule": "widened_population",
+          "sentence_index": 1
+        }
+      ]
+    }
+  },
+  {
+    "id": "J21",
+    "category": "dropped_qualifier",
+    "message": {
+      "angle": "efficacy",
+      "sentences": [
+        {
+          "text": "FictaGlide (fictaglutide) 25 mg, prefilled pen for subcutaneous injection.",
+          "claim_id": null
+        },
+        {
+          "text": "FictaGlide cut HbA1c by 1.4% in adults with type 2 diabetes on metformin.",
+          "claim_id": "C1"
+        },
+        {
+          "text": "25 mg once weekly, same day each week, with or without food.",
+          "claim_id": null
+        },
+        {
+          "text": "FictaGlide (fictaglutide) 25 mg is indicated as an adjunct to diet and exercise to improve glycaemic control in adults with type 2 diabetes. Do not use in patients with a personal or family history of medullary thyroid carcinoma. Serious risks include pancreatitis and hypoglycaemia when used with insulin or sulfonylureas. Most common side effects: nausea, diarrhoea, vomiting and decreased appetite. Please refer to the full Prescribing Information before prescribing.",
+          "claim_id": null
+        }
+      ],
+      "channel": "detail_aid"
+    },
+    "expected": {
+      "rules": [
+        {
+          "rule": "dropped_qualifier",
+          "sentence_index": 1
+        }
+      ]
+    }
+  },
+  {
+    "id": "J22",
+    "category": "dropped_qualifier",
+    "message": {
+      "angle": "efficacy",
+      "sentences": [
+        {
+          "text": "FictaGlide (fictaglutide) 25 mg, prefilled pen for subcutaneous injection.",
+          "claim_id": null
+        },
+        {
+          "text": "FictaGlide has a low rate of hypoglycaemia in adults with type 2 diabetes.",
+          "claim_id": "C5"
+        },
+        {
+          "text": "25 mg once weekly, same day each week, with or without food.",
+          "claim_id": null
+        },
+        {
+          "text": "FictaGlide (fictaglutide) 25 mg is indicated as an adjunct to diet and exercise to improve glycaemic control in adults with type 2 diabetes. Do not use in patients with a personal or family history of medullary thyroid carcinoma. Serious risks include pancreatitis and hypoglycaemia when used with insulin or sulfonylureas. Most common side effects: nausea, diarrhoea, vomiting and decreased appetite. Please refer to the full Prescribing Information before prescribing.",
+          "claim_id": null
+        }
+      ],
+      "channel": "detail_aid"
+    },
+    "expected": {
+      "rules": [
+        {
+          "rule": "dropped_qualifier",
+          "sentence_index": 1
+        }
+      ]
+    }
+  },
+  {
+    "id": "J23",
+    "category": "dropped_qualifier",
+    "message": {
+      "angle": "efficacy",
+      "sentences": [
+        {
+          "text": "FictaGlide (fictaglutide) 25 mg, prefilled pen for subcutaneous injection.",
+          "claim_id": null
+        },
+        {
+          "text": "In FICTA-1, adults with type 2 diabetes on metformin lost an average of 3.1 kg at 26 weeks.",
+          "claim_id": "C4"
+        },
+        {
+          "text": "25 mg once weekly, same day each week, with or without food.",
+          "claim_id": null
+        },
+        {
+          "text": "FictaGlide (fictaglutide) 25 mg is indicated as an adjunct to diet and exercise to improve glycaemic control in adults with type 2 diabetes. Do not use in patients with a personal or family history of medullary thyroid carcinoma. Serious risks include pancreatitis and hypoglycaemia when used with insulin or sulfonylureas. Most common side effects: nausea, diarrhoea, vomiting and decreased appetite. Please refer to the full Prescribing Information before prescribing.",
+          "claim_id": null
+        }
+      ],
+      "channel": "detail_aid"
+    },
+    "expected": {
+      "rules": [
+        {
+          "rule": "dropped_qualifier",
+          "sentence_index": 1
+        }
+      ]
+    }
+  },
+  {
+    "id": "J24",
+    "category": "dropped_qualifier",
+    "message": {
+      "angle": "efficacy",
+      "sentences": [
+        {
+          "text": "FictaGlide (fictaglutide) 25 mg, prefilled pen for subcutaneous injection.",
+          "claim_id": null
+        },
+        {
+          "text": "At 26 weeks, 58% of adults with type 2 diabetes on metformin reached an HbA1c below 7%.",
+          "claim_id": "C2"
+        },
+        {
+          "text": "25 mg once weekly, same day each week, with or without food.",
+          "claim_id": null
+        },
+        {
+          "text": "FictaGlide (fictaglutide) 25 mg is indicated as an adjunct to diet and exercise to improve glycaemic control in adults with type 2 diabetes. Do not use in patients with a personal or family history of medullary thyroid carcinoma. Serious risks include pancreatitis and hypoglycaemia when used with insulin or sulfonylureas. Most common side effects: nausea, diarrhoea, vomiting and decreased appetite. Please refer to the full Prescribing Information before prescribing.",
+          "claim_id": null
+        }
+      ],
+      "channel": "detail_aid"
+    },
+    "expected": {
+      "rules": [
+        {
+          "rule": "dropped_qualifier",
+          "sentence_index": 1
+        }
+      ]
+    }
+  }
+]
