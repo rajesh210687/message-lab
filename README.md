@@ -22,6 +22,7 @@ Everything in `data/` is made up. It exists to practise building and testing a c
 14. [Known issues and gotchas](#14-known-issues-and-gotchas)
 15. [Panel and orchestrator (Milestone E)](#15-panel-and-orchestrator-milestone-e)
 16. [Project status](#16-project-status)
+17. [Judge evaluation (Milestone F)](#17-judge-evaluation-milestone-f)
 
 ---
 
@@ -489,6 +490,20 @@ All scripts are in `evals/` and call the live API.
 - **`run_all.py`**, **`score.py`**, **`components.py`**: the full run, the scoring (strict accuracy counts a pass with 0 revision rounds as `pass`, and a pass after at least one round as `fix`) and the per-stage scores. In the component test every stage caught what it owns (brief check 9/9, code rules 6/6, judge 7/7) on hand-written drafts, so the end-to-end misses came from the glue between stages and from test design.
 - **`reflection_demo.py [BRIEF_ID]`**: saves each message before and after the loop, with the findings of every check, to `outputs/reflection_demo.md`. For B10 it uses hand-written first drafts, because the real writer produced clean drafts for B10 and there was nothing to revise. The output file states this at the top.
 
+### CI smoke check
+
+`.github/workflows/judge-eval-smoke.yml` runs `python evals/judge_smoke.py` on every pull request into `main`. It makes 8 judge calls on `claude-haiku-5-5` (about $0.004) and fails the check when fewer than 7 pass.
+
+| Setting | Value |
+|---|---|
+| Threshold | accuracy of at least **0.85** (7 of 8 cases; one miss is tolerated because the judge is not deterministic) |
+| Smoke cases | **J01** and **J03** (clean), **J10** and **J11** (`off_label`; J11 guards the C3 fix), **J13** (`implied_comparison`), **J16** (`overstated_claim`), **J18** (`widened_population`), **J21** (`dropped_qualifier`) |
+| Why these | They passed on both models in every run of the prompt v1 to v2 comparison, and they cover all five rules plus two clean messages. J06, J09 and J20 are left out because they fail often. |
+
+To change the cases or the threshold, edit `SMOKE_IDS` and `THRESHOLD` in `evals/judge_smoke.py`, and update this table.
+
+**The check only blocks merging if it is required.** A workflow that is not required is advice. In GitHub, go to Settings, Branches, add (or edit) a branch protection rule for `main`, turn on "Require status checks to pass before merging", and add the check named `judge-eval-smoke`. Also add the repository secret `ANTHROPIC_API_KEY` (Settings, Secrets and variables, Actions), or the job fails on every run. Pull requests from forks do not receive secrets, so the check will fail for them. The workflow has no path filter on purpose: a required check that is skipped by a filter stays pending and blocks the merge.
+
 ## 12. How to make changes
 
 | I want to... | Do this |
@@ -632,7 +647,65 @@ What the panel did on the 7 briefs it ranked: the efficacy message won 4 times (
 | C. Tools: `claims_lookup`, `label_lookup`, `rule_check`, the tool loop, guardrails, writer and judge switched over, with/without comparison | Done |
 | D. Evals: run all 16 briefs, scoring and confusion table, component-level scores, error analysis, one fix, 4 fresh briefs, cost per brief | Done |
 | E. Panel of three reviewers, ranking with a tie rule, summary writer, orchestrator with a trace, final eval run | Done |
+| F. Judge eval: 24 labelled cases, code grader, LLM fix grader, model comparison, one prompt fix, CI smoke check, batch runner | Done (see section 17) |
 
 Latest results for the compliance pipeline (`outputs/eval_run_2026-12-02_1610.jsonl`; the orchestrator run is in section 15): 12/16 strict, 15/16 if a clean pass counts as a match for `fix`. The open items are B12 (label against brief check), B10 and B15 (the real writer's drafts never needed fixing, so the loop is not exercised end to end), and the C3 `widened_population` finding. Cost per brief: about 11,500 tokens, 3.7 API calls and 8.6 seconds on average; a brief that is written costs about 26,700 tokens, 8.2 calls and 16 seconds, one returned to marketing about 2,400 tokens and 1 call.
 
-Suggested next steps: decide the B12 label (its brief-check verdict flipped between runs, see section 15), test the `fix` path with injected drafts, tighten the `widened_population` rubric for claims whose population is already "all approved patients", pass `run_id` through the pipeline, and decide whether low-severity findings should escalate.
+Suggested next steps: decide the B12 label (its brief-check verdict flipped between runs, see section 15), test the `fix` path with injected drafts, pass `run_id` through the pipeline, and decide whether low-severity findings should escalate.
+
+---
+
+## 17. Judge evaluation (Milestone F)
+
+The judge (section 7.7) is scored on its own against 24 hand-labelled messages, so a prompt or model change can be measured instead of guessed. Everything here uses the live API and only the judge runs (no code rules, no revising).
+
+### What is measured
+
+- **Cases** (`data/judge_cases.json`, schema `JudgeCase` in `schemas.py`): 8 clean messages and 16 with one planted problem (3 `off_label`, 3 `implied_comparison`, 3 `overstated_claim`, 3 `widened_population`, 4 `dropped_qualifier`). Each case stores the full message, fixed text included, and `expected.rules`, a list of `{rule, sentence_index}` (empty for a clean message). The labels were written before any judge run.
+- **Code grader** (`evals/judge_eval.py`): a case passes only when the judge's set of `(rule, sentence_index)` pairs equals the expected set. "no changes needed" is the empty set. A missing rule and an extra rule both fail. **Recall** is correct pairs over expected pairs; **precision** is correct pairs over returned pairs; **accuracy** is cases passed over 24.
+- **Cost per completed task**: total token cost over the cases answered exactly right. Prices per 1M tokens: Sonnet 5.5 $2.00 in / $10.00 out, Haiku 5.5 $0.10 / $0.50, no caching.
+- **Fix grader** (`evals/fix_grader.py`): an LLM grader for a finding's `fix` text (correct, incorrect or unknown) that runs on `claude-opus-5-5`, a different model from the one tested. Its rubric was tightened against 8 hand grades, raising agreement from 5/8 to 7/8. It is not yet part of the scored runs.
+
+### How to run it
+
+| Command | What it does |
+|---|---|
+| `python evals/judge_eval.py --selftest` | Checks the grader offline (8 checks, no API key) |
+| `python evals/judge_runner.py [--model ID] [--tag T] [CASE_ID ...]` | One call per case with the label inlined; appends to `outputs/judge_eval_<date>[_<tag>].jsonl` with the raw answer, tokens, latency, cost and grade |
+| `python evals/judge_model_compare.py [DATE]` | Per-model table, floor and pick, written to `outputs/model_compare_<date>.md` |
+| `python evals/prompt_compare.py [DATE]` | Prompt v1 against v2, side by side, with a regression check |
+| `python evals/run_batch.py [--models A,B] [CASE_ID ...]` | The same suite through the Batches API at half price; `custom_id` is `{case}_{model}` |
+| `python evals/judge_smoke.py` | The 8-case CI smoke check (see the end of section 11) |
+| `python evals/fix_grader_compare.py` | Fix grader against the hand grades in `data/fix_grades.json` |
+
+`judge_runner.py` and `run_batch.py` use the no-tools prompt copy in `evals/no_tools_prompts/compliance.md`; the pipeline's judge uses `prompts/compliance.md` with tools. Both carry the same rule text.
+
+### The numbers
+
+Floor, written before the runs (`outputs/model_compare_protocol.md`): accuracy of at least 0.70 and recall of at least 0.85. v1 is one run per model; v2 adds one line to rule 4 and is two runs per model.
+
+| Model | Run | Accuracy | Recall | Precision | Cost / 24 cases | Cost per completed task |
+|---|---|---|---|---|---|---|
+| Sonnet 5.5 | v1 | 20/24 | 1.00 | 0.73 | $0.2151 | $0.01075 |
+| Sonnet 5.5 | v2 run 1 | 22/24 | 0.94 | 0.83 | $0.2095 | $0.00952 |
+| Sonnet 5.5 | v2 run 2 | 22/24 | 0.94 | 0.79 | $0.2151 | $0.00978 |
+| Haiku 5.5 | v1 | 19/24 | 1.00 | 0.67 | $0.0131 | $0.00069 |
+| Haiku 5.5 | v2 run 1 | 21/24 | 1.00 | 0.80 | $0.0129 | $0.00061 |
+| Haiku 5.5 | v2 run 2 | 21/24 | 1.00 | 0.76 | $0.0130 | $0.00062 |
+
+**The prompt change (v2).** In v1 every one of the 11 failing rows was an extra finding, none a miss. One group was a real judge error: for claim C3 (population "all approved patients") the judge invented a narrower population and reported `widened_population`. The fix is one sentence in rule 4: judge against the claim's own population field, do not use the rule for C3, and put a group outside the label under `off_label`. J11 now passes on both models. Nothing that passed in v1 fails in v2. The failures and their groups are in `outputs/failures.md`.
+
+### The model picked
+
+**Haiku 5.5** for judge evaluation. Both models clear the floor, so none was dropped, and Haiku is the cheapest per completed task, about 16 times cheaper ($0.0006 against $0.0098 on v2), with recall of 1.00 in all three runs and one case fewer correct than Sonnet. It also runs the CI smoke check. This pick was not applied to the pipeline: `MODEL` in `config.py` is still `claude-sonnet-5-5`.
+
+### Limits
+
+- **The labels were written by Claude and have not been reviewed by a human.** Agreement measures fit to those labels, not correctness. J06, J09 and J20 fail on both models mostly because of extra findings that are arguable readings of the same sentence.
+- **Small and noisy.** 24 cases, one run per model for v1, two for v2, and the judge is not deterministic. A one-case difference is within noise. J06 (Sonnet) and J23 (Haiku) began passing under v2 although the change did not target them.
+- **A side effect on Sonnet.** With v2, Sonnet no longer reports the expected `widened_population` on J20 in either run (Haiku still does). That takes its recall from 1.00 to 0.94 and is not caught by a case-level regression check.
+- **The production path was not re-measured.** The numbers use the inlined-label prompt. The same sentence is in `prompts/compliance.md`, but the tool-using path the pipeline runs was not scored.
+- **The floor is my choice.** Re-pick with a different floor from the saved logs if you disagree.
+- **The fix grader is lightly validated.** The rubric was tuned on the same 8 fixes it was scored on, so 7/8 is optimistic.
+- **The batch runner has only run on 3 cases and both models.** The full 24-case batch has not been run.
+- **The smoke check needs the `ANTHROPIC_API_KEY` repository secret** and does not work for pull requests from forks.
