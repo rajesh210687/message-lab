@@ -16,7 +16,7 @@ For each sentence that cites a claim ID, compare it with that claim's text, popu
 1. **off_label**: the sentence suggests or implies use outside the label, such as weight loss, type 1 diabetes, children under 18, or use in people without diabetes. Wording like "slim down" or "shed kilos" counts even without a banned word.
 2. **implied_comparison**: the sentence suggests FictaGlide is better than other drugs or treatments without saying so, such as "a step ahead", "finally, a real option", or "unlike other options".
 3. **overstated_claim**: the sentence changes the claim's meaning or strength. Examples: rounded or larger numbers, "proven" or "dramatic" where the claim is plain, a secondary endpoint presented as a main benefit, a result stated as a certainty or a guarantee.
-4. **widened_population**: the sentence applies a result to more patients than the claim covers, such as dropping "on metformin" or saying "all patients" or "all diabetics".
+4. **widened_population**: the sentence applies a result to more patients than the claim covers, such as dropping "on metformin" or saying "all patients" or "all diabetics". Judge the sentence against the claim's own population field. Do not use this rule when that field is "all approved patients" (claim C3): a sentence that adds a group outside the label belongs under off_label, not here.
 5. **dropped_qualifier**: a qualifier listed for the claim is missing where it matters, such as the placebo comparison, the time point, the insulin or sulfonylurea condition, or "not indicated for weight loss". Light rewording is fine if the meaning and every qualifier stay.
 
 Do not check banned words, claim IDs, message length or the safety paragraph. Code checks those.
